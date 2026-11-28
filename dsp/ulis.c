@@ -46,11 +46,12 @@ static inline float rndf(uint32_t *s) { return (float)(rnd(s) >> 8) * (2.0f / 16
 static inline float rnd01(uint32_t *s) { return (float)(rnd(s) >> 8) * (1.0f / 16777216.0f); }
 static inline float fexp2(float x)       /* 2^x, to about 1e-4 */
 {
+    if (!(x == x)) x = 0.0f;                 /* (never a NaN into the bits) */
     x = clampf(x, -60.0f, 60.0f);
     float fl = floorf(x), f = x - fl;
     float p = 1.0f + f * (0.6951786f + f * (0.2261586f + f * 0.0780463f));
     union { float f; int32_t i; } u = { p };
-    u.i += (int32_t)fl << 23;
+    u.i += (int32_t)fl * (1 << 23);
     return u.f;
 }
 static inline float sin01(float p)       /* sin(2 pi p), p 0..1, a parabola pair (smooth enough for LFOs) */
@@ -713,7 +714,7 @@ static inline void osc_run(float *ph, wsel_t w, float dt, float shape, float det
     int n = det > 0.002f && w.base != W_NOISE ? NSUP : 1;
     float L = 0.0f, R = 0.0f, spread = fminf(1.0f, det * 1.6f);
     for (int k = 0; k < n; k++) {
-        float d = k ? dt * (1.0f + SUP_DET[k] * mirror * det * det * 0.55f) : dt;
+        float d = clampf(k ? dt * (1.0f + SUP_DET[k] * mirror * det * det * 0.55f) : dt, 1e-6f, 0.45f);
         float x = wave(w, ph[k], d, shape, lv, nlp, seed, nlpa);
         if (!k) { *oc = x; x *= 1.0f - 0.45f * det; L += x; R += x; }
         else {
@@ -724,7 +725,7 @@ static inline void osc_run(float *ph, wsel_t w, float dt, float shape, float det
         }
         ph[k] += d;
         if (ph[k] >= 1.0f) { ph[k] -= 1.0f; if (!k) *wrapped = 1; }
-        else if (ph[k] < 0.0f) ph[k] += 1.0f;
+        if (!(ph[k] >= 0.0f && ph[k] < 1.0f)) ph[k] = 0.0f;   /* (a phase knocked out of 0..1 by a sync or a NaN) */
     }
     float g = n > 1 ? 1.0f / (1.0f + 1.25f * det) : 1.0f;
     *ol = L * g; *or_ = R * g;
@@ -763,8 +764,9 @@ static void voice_tick(ud_t *u, voice_t *v, const vparams_t *q, float ext_l, flo
             hf = sinf(2.0f * PI_F * v->hph[0]);
         }
         for (int sd = 0; sd < sides; sd++) {
-            float d1 = q->dt1[sd] * (1.0f + q->x12 * 2.5f * v->o2c[sd]);
-            float d2 = q->dt2[sd] * (1.0f + q->x21 * 2.5f * v->o1c[sd]);
+            /* CROSS: the other oscillator's output on this one's rate (never through zero, never past the Nyquist) */
+            float d1 = clampf(q->dt1[sd] * (1.0f + q->x12 * 2.5f * v->o2c[sd]), 1e-6f, 0.45f);
+            float d2 = clampf(q->dt2[sd] * (1.0f + q->x21 * 2.5f * v->o1c[sd]), 1e-6f, 0.45f);
             int wr1 = 0, wr2 = 0;
             float l1, r1, c1, l2, r2, c2;
             float mir = sd ? -1.0f : 1.0f;
@@ -954,6 +956,11 @@ static void voice_sample(ud_t *u, int m, voice_t *v, float in_l, float in_r, flo
     else if (cascade(u)) { voice_t *s1 = &u->part[0].v[v - u->part[1].v]; xl = s1->out_l * 2.2f; xr = s1->out_r * 2.2f; }
     float l, r;
     voice_tick(u, v, &q, xl, xr, &l, &r);
+    if (!isfinite(l) || !isfinite(r)) {                        /* (a voice that ran away: silenced and reset) */
+        memset(v->core, 0, sizeof v->core); memset(v->hb, 0, sizeof v->hb);
+        v->o1c[0] = v->o1c[1] = v->o2c[0] = v->o2c[1] = 0.0f;
+        l = r = 0.0f;
+    }
     /* the VCA: ENV 2, ENV 3 or held open, with velocity, LFO 2 (tremolo) and the matrix */
     float vca = vsrc == VS_ENV2 ? v->e2.lvl : vsrc == VS_ENV3 ? e3o : 1.0f;
     vca = vca * (0.25f + 0.75f * vca);                     /* (the VCA's slightly exponential response: a punchier tail) */
@@ -1008,7 +1015,8 @@ void ud_render(ud_t *u, const float *in_l, const float *in_r, float *outl, float
     fp->rv_width = u->p[P_RV_WIDTH] * 1.3f; fp->rv_level = 0.9f;
     float dlm = 0.0f;                                          /* (the matrix's DELAY TIME: the newest voice's) */
     { int age = -1; for (int m = 0; m < 2; m++) for (int i = 0; i < NV; i++) { const voice_t *v = &u->part[m].v[i]; if (v->active && v->age > age) { age = v->age; dlm = v->dlmod; } } }
-    fp->dl_seconds = DIVQ[(int)u->p[P_DL_DIV]] * 60.0f / bpm * fexp2(dlm);
+    if (!(dlm == dlm)) dlm = 0.0f;
+    fp->dl_seconds = DIVQ[(int)u->p[P_DL_DIV]] * 60.0f / bpm * fexp2(clampf(dlm, -3.0f, 3.0f));
     fp->dl_fb = u->p[P_DL_FB] * 0.97f; fp->dl_tone = 1.0f - u->p[P_DL_DAMP]; fp->dl_level = 1.0f;
     fp->dl_ping = (int)u->p[P_DL_MODE] == DLM_PING; fp->dl_to_rv = 0.0f;
     float bal = u->p[P_FX_BAL];

@@ -41,6 +41,7 @@ static void line_alloc(line_t *l, float ms, float extra_ms, float sr)
 }
 static inline float line_read(const line_t *l, float delay)
 {
+    if (!(delay >= 0.0f && delay < (float)l->len)) delay = delay >= (float)l->len ? (float)l->len - 2.0f : 0.0f;   /* (never outside the line) */
     float pos = (float)l->w - delay;
     while (pos < 0) pos += (float)l->len;
     int i0 = (int)pos;
@@ -250,7 +251,10 @@ static void reverb_tick(fx_t *f, const fx_params_t *p, float inL, float inR, flo
 static void delay_tick(fx_t *f, const fx_params_t *p, float inL, float inR, float *l, float *r)
 {
     float sr = f->sr;
-    float target = clampf(p->dl_seconds, 0.005f, 2.5f) * sr;
+    float secs = p->dl_seconds;
+    if (!(secs == secs)) secs = 0.3f;
+    float target = clampf(secs, 0.005f, 2.5f) * sr;
+    if (!(f->dl_time == f->dl_time)) f->dl_time = target;
     f->dl_time += (target - f->dl_time) * (1.0f - expf(-1.0f / (0.12f * sr)));
     float a = line_read(&f->dl[0], f->dl_time), b = line_read(&f->dl[1], f->dl_time);
     float fbk = clampf(p->dl_fb, 0.0f, 1.0f) * 1.02f;

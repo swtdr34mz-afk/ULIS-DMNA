@@ -4,6 +4,11 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.1.1
+- The knobs: the leather no longer shows through them (on Windows and the Mac the panel's pictures are now drawn the same way everywhere).
+- Stability: extreme CROSS settings could stall an oscillator and crash the delay; guarded, and a fuzz test (random patches) added to the checks.
+- The knobs drawn finer: knurls with a lit and a shaded face, a chamfer catching the light, a slightly dished satin top with the lamp's reflection, the pointer painted into a groove, each knob its own.
+
 ## 0.1.0
 - First version: two four-voice modules (ULIS 1, ULIS 2) after the UDO DMNO, BINAURAL (two super voices per module, each a full left and right synth), eight play modes: SINGLE, DUAL, SPLIT, ONE-TWO, ROTATE, RANDOM, CHAOS (with the Rndmzr odds), CASCADE.
 - Oscillators: SINE, SAW, SQUARE, PULSE, TRI, NOISE and single-cycle waves (VOX, ORGAN, BELL, GLASS, REED, DIGI), drones on OSC 2, DETUNE with six sister oscillators spread across the stereo field, WAVE/PWM, PITCH MOD and CROSS modulation, DDS SYNC both ways.

@@ -73,13 +73,22 @@ void Knob::paint(juce::Graphics &g)
     /* the pointer: a white line on the top (the body is in the panel's face) */
     float R = diameter * 0.5f, cx = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f - 2.0f;
     float a = -0.75f * PI + 1.5f * PI * norm(index(), value());
-    float sx = std::sin(a), sy = -std::cos(a), r0 = R * 0.22f, r1 = R * 0.76f;
+    float sx = std::sin(a), sy = -std::cos(a), r0 = R * 0.24f, r1 = R * 0.72f;
     juce::uint32 h = hashOf(label, getX(), getY());
     float wear = (float)((h >> 8) & 255) / 255.0f;
-    g.setColour(Colour(0x80000000));
-    g.drawLine(cx + sx * r0 + 0.4f, cy + sy * r0 + 0.6f, cx + sx * r1 + 0.4f, cy + sy * r1 + 0.6f, diameter > 55 ? 3.2f : 2.6f);
-    g.setColour(Colour(0xfff6f5f0).interpolatedWith(Colour(0xffd9d4c6), wear * 0.5f).withAlpha(0.88f + 0.12f * (1.0f - wear)));
-    g.drawLine(cx + sx * r0, cy + sy * r0, cx + sx * r1, cy + sy * r1, diameter > 55 ? 2.6f : 2.0f);
+    float w = diameter > 55 ? 2.4f : 1.9f;
+    /* the pointer: a white line filled into a groove in the top; the groove's lit and shaded edges */
+    g.setColour(Colour(0xff050505));
+    g.drawLine(cx + sx * (r0 - 0.4f), cy + sy * (r0 - 0.4f), cx + sx * (r1 + 0.4f), cy + sy * (r1 + 0.4f), w + 1.1f);
+    juce::Colour paint = Colour(0xfff4f3ee).interpolatedWith(Colour(0xffd8d3c5), wear * 0.5f);
+    g.setColour(paint);
+    g.drawLine(cx + sx * r0, cy + sy * r0, cx + sx * r1, cy + sy * r1, w);
+    g.setColour(Colour(0x40ffffff));
+    g.drawLine(cx + sx * r0 - sy * w * 0.25f, cy + sy * r0 + sx * w * 0.25f, cx + sx * r1 - sy * w * 0.25f, cy + sy * r1 + sx * w * 0.25f, w * 0.35f);
+    if (wear > 0.6f) {                                    /* (the paint rubbed a little thin near the tip) */
+        g.setColour(Colour(0xff2a2a2a).withAlpha(0.35f));
+        g.fillEllipse(cx + sx * (r1 - 1.6f) - 0.5f, cy + sy * (r1 - 1.6f) - 0.5f, 1.0f, 1.0f);
+    }
 }
 void Knob::mouseDown(const juce::MouseEvent &e) { dragged = false; if (hostMenu(e)) return; startV = value(); begin(); }
 void Knob::mouseDrag(const juce::MouseEvent &e)
@@ -703,7 +712,7 @@ void Panel::paintKnobBody(juce::Graphics &g, Knob &k)
     auto b = k.getBounds().toFloat();
     float d = k.diameter, cx = b.getCentreX(), cy = b.getCentreY() - 2.0f;
     auto img = ud_art::knob(d, hashOf(k.label, k.getX(), k.getY()));
-    float size = d + 28.0f;
+    float size = d + 28.0f;   /* (the image is 3x: drawn into its place) */
     g.drawImage(img, juce::Rectangle<float>(cx - size * 0.5f, cy - size * 0.5f + 2.0f, size, size), juce::RectanglePlacement::stretchToFit);
 }
 
@@ -874,7 +883,7 @@ void Panel::paintFace(juce::Graphics &g)
 void Panel::paint(juce::Graphics &g)
 {
     if (!face.isValid()) {
-        face = juce::Image(juce::Image::ARGB, W * 2, H * 2, true);
+        face = juce::Image(juce::Image::ARGB, W * 2, H * 2, true, juce::SoftwareImageType());
         juce::Graphics fg(face);
         fg.addTransform(juce::AffineTransform::scale(2.0f));
         paintFace(fg);

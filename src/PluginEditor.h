@@ -6,6 +6,7 @@
  * they play with. All of it in black leather with red saddle stitching. Drawn at 2000 x 900, scaled to the window. */
 #pragma once
 #include "PluginProcessor.h"
+#include "SectionZoom.h"
 
 juce::String udValueText(int i, float v);
 
@@ -167,6 +168,8 @@ public:
     juce::Colour red{ 0xffff2a1e }, vfd{ 0xff5ff6d6 }, print{ 0xffe9e6df };
     std::vector<double> taps;
     static constexpr int W = 2000, H = 900;
+    szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
+    std::vector<szoom::Section> zoomSections() const;
 private:
     void timerCallback() override;
     std::vector<std::unique_ptr<juce::Component>> owned;
@@ -209,6 +212,7 @@ private:
     UdProcessor &proc;
     juce::SharedResourcePointer<ud_ui::UiResources> resources;
     ud_ui::Panel panel;
+    szoom::Driver zoom{*this, panel, (float)ud_ui::Panel::W, (float)ud_ui::Panel::H, panel.red, panel.print, &panel.sharp};   /* (the section zoom) */
     bool ready = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(UdEditor)
 };

@@ -889,6 +889,22 @@ void Panel::paint(juce::Graphics &g)
         paintFace(fg);
     }
     g.drawImage(face, juce::Rectangle<float>(0, 0, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
+    /* (the section zoom: the shown section drawn again, sharp at its size) */
+    sharp.draw(g, g.getInternalContext().getPhysicalPixelScaleFactor(), 2.0f, [this](juce::Graphics &zg, float) { paintFace(zg); });
+}
+
+/* the section zoom's sections: the boxes, each with its name on its top (or bottom) seam */
+std::vector<szoom::Section> Panel::zoomSections() const
+{
+    std::vector<szoom::Section> v;
+    auto hf = Fonts::get().heading(13.0f);
+    for (auto &b : boxes)
+        if (b.title.isNotEmpty()) {
+            float tw = juce::GlyphArrangement::getStringWidth(hf, b.title) + 18.0f;
+            float y = b.bottomTitle ? b.r.getBottom() : b.r.getY();
+            v.push_back({b.r, {b.r.getCentreX() - tw * 0.5f, y - 9.0f, tw + 14.0f, 18.0f}});
+        }
+    return v;
 }
 
 void Panel::timerCallback()
@@ -911,6 +927,7 @@ UdEditor::UdEditor(UdProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
        editor on their own and would otherwise overwrite it with their minimum */
     const float s = juce::jlimit(0.4f, 1.5f, proc.uiScale.load());
     addAndMakeVisible(panel);
+    zoom.setSections(panel.zoomSections());   /* (the section zoom: a click on a box's name) */
     setResizable(true, true);
     getConstrainer()->setFixedAspectRatio((double)ud_ui::Panel::W / ud_ui::Panel::H);
     setResizeLimits(ud_ui::Panel::W * 2 / 5, ud_ui::Panel::H * 2 / 5, ud_ui::Panel::W * 3 / 2, ud_ui::Panel::H * 3 / 2);
@@ -923,6 +940,6 @@ UdEditor::~UdEditor() { UdProcessor::rememberScale(proc.uiScale.load()); }
 void UdEditor::resized()
 {
     float s = (float)getWidth() / (float)ud_ui::Panel::W;
-    panel.setTransform(juce::AffineTransform::scale(s));
+    zoom.resized();                          /* (the panel's scale, or the zoomed box's) */
     if (ready) proc.uiScale.store(s);
 }

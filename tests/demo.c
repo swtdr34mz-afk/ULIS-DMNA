@@ -155,6 +155,23 @@ int main(void)
         check(sqrt(s / (SR / 4)) > 0.01, "CASCADE: ULIS 1 heard through ULIS 2's mixer");
         ud_free(u);
     }
+    /* fuzz: every parameter at random, random notes and transport; nothing may run away (pluginval does this too) */
+    {
+        unsigned seed = 1;
+        int bad = 0;
+        for (int it = 0; it < 300 && !bad; it++) {
+            ud_t *u = ud_new(44100);
+            for (int k = 0; k < 4; k++) {
+                for (int p = 0; p < UD_NPARAM; p++) { seed = seed * 1103515245u + 12345u; ud_param(u, p, (float)(seed >> 8) / 16777216.0f * ud_param_max(p)); }
+                for (int q = 0; q < 6; q++) { seed = seed * 1103515245u + 12345u; ud_note_on(u, (int)((seed >> 8) % 128), 0.8f); }
+                ud_transport(u, (seed & 1) ? 0.0f : 120.0f, (double)((seed >> 4) % 1000) / 10.0, (int)((seed >> 2) & 1));
+                ud_render(u, l, r, l, r, 512);
+                for (int i = 0; i < 512; i++) if (!isfinite(l[i]) || !isfinite(r[i]) || fabsf(l[i]) > 1.5f) bad = 1;
+            }
+            ud_free(u);
+        }
+        check(!bad, "fuzz: 300 random patches, nothing runs away");
+    }
     free(l); free(r);
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;

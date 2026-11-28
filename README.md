@@ -1,3 +1,60 @@
 # ULIS-DMNA
 
-An eight-voice, two-part binaural hybrid synthesizer by swtdr34mz, after the UDO DMNO.
+An eight-voice, two-part binaural hybrid synthesizer by **swtdr34mz**, after the UDO DMNO: two identical four-voice
+modules (ULIS 1 and ULIS 2), each voice two DDS-style oscillators with a centroid and six sister oscillators spread
+across the stereo field, a dual-core analogue-modelled OTA filter (stereo, parallel or series, with its curated
+low-, high-, band-, all-pass and phase-shifter types and two resonance types), three envelopes, two LFOs, a seven-slot
+matrix, an arpeggiator per module and eight play modes (SINGLE, DUAL, SPLIT, ONE-TWO, ROTATE, RANDOM, CHAOS,
+CASCADE). DRIVER, CHORUS and EQ per module, a shared DELAY and REVERB. In black leather.
+VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux.
+
+![ULIS-DMNA](docs/panel.png)
+
+## Download
+
+[Releases](https://github.com/swtdr34mz-afk/ULIS-DMNA/releases) → the newest → **ULISDMNA-Windows.zip**,
+**ULISDMNA-macOS.zip** or **ULISDMNA-Linux.tar.gz**.
+
+## Installieren
+
+- **Windows:** Zip entpacken, den Ordner `ULIS-DMNA.vst3` nach `C:\Program Files\Common Files\VST3\` kopieren, in
+  der DAW die Plugins neu einlesen. Hersteller: swtdr34mz.
+- **Mac:** Zip entpacken. `ULIS-DMNA.vst3` nach `~/Library/Audio/Plug-Ins/VST3/`, `ULIS-DMNA.component` nach
+  `~/Library/Audio/Plug-Ins/Components/` (Logic, Ableton als AU). Beim ersten Start meldet macOS ggf., dass der
+  Entwickler nicht verifiziert ist: Systemeinstellungen → Datenschutz & Sicherheit → *Trotzdem öffnen*.
+- **Linux:** `tar xzf ULISDMNA-Linux.tar.gz`; `ULIS-DMNA.vst3` nach `~/.vst3/`, `ULIS-DMNA.lv2` nach `~/.lv2/`
+  (Bitwig, Reaper, Ardour). `ULIS-DMNA` ist die Standalone-App (JACK oder ALSA).
+
+## Bedienung
+
+Ein Bedienfeld für beide Module, wie am DMNO ON:
+
+- **Die roten Tasten 1 / 2** wählen, welches Modul die Regler rechts (OSC, MOD, VCF, LFO 1, ENV 1, ENV 2), die
+  Menüs und der Arpeggiator gerade bearbeiten. Im Play Mode SINGLE spielt das gewählte Modul. **SHIFT + 1**: die
+  beiden Module tauschen (SWAP), **SHIFT + 2**: das gewählte ins andere kopieren (COPY).
+- **Das Display und die Encoder A–D:** die Menütasten (PERF/PATCH, VOICE/VCF, MOD, ARP/SEQ, FX/EQ) wählen ein Menü,
+  A blättert die Seiten, B, C und D ändern, was darüber steht (die Matrix, ENV 3, LFO 2, Velocity, Bender, die
+  Filtertypen, Voice-Modus und Binaural, Rndmzr, Driver, Chorus, EQ, Delay, Reverb …). Wer einen Regler bewegt,
+  sieht ihn groß im Display.
+- **SHIFT:** die zweiten Funktionen in eckigen Klammern: TUNE → FINE, DELAY → [PHASE], die Fader A → [H], D → [R];
+  die Tasten 1–8 → die Bänke A–H.
+- **1–8:** die Performances der Bank. **MANUAL** [INIT]: das gewählte Modul auf seine Grundwerte.
+- **PLAY MODE:** drehen wählt den Modus, ein Klick schaltet in SINGLE und DUAL das Modul um. SPLIT: ab der Split-Note
+  spielt ULIS 1, darunter ULIS 2 (die Note im Menü PERF/PATCH). CASCADE: ULIS 1 wird zum Oszillator von ULIS 2
+  (mit EXT im VCF-Mixer von ULIS 2 dosiert).
+- **EXT** von ULIS 1: der Audio-Eingang des Plugins (Sidechain in der DAW).
+- **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW für diesen
+  Parameter (MIDI Learn, Automation …). **CC 74** verschiebt den Cutoff beider Module um die Knopfstellung herum.
+- **TAP** gibt das Tempo vor (für Arpeggiator und Delay, wenn die DAW nicht spielt).
+
+## Building
+
+    cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release
+
+JUCE 8 comes from GitHub (or `-DUD_JUCE_DIR=/path/to/JUCE`). The engine (`dsp/`) is plain C; its tests:
+
+    cd tests && cc -O2 -o demo demo.c ../dsp/*.c -lm && ./demo
+
+## License
+
+MPL-2.0. ULIS-DMNA is an independent tribute; DMNO is a product of UDO Audio, who have nothing to do with this plugin.

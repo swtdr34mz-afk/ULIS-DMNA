@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.0
+- New: section zoom. Click a section's name (MIXER or CONTROL; a small magnifier shows under the mouse) and that section fills the window, sharp and fully playable - handy on small screens and laptops. The X, ESC, a click beside it or on its name again brings back the whole panel. (The MPC version stays as it is.)
+
 ## 0.1.1
 - The knobs: the leather no longer shows through them (on Windows and the Mac the panel's pictures are now drawn the same way everywhere).
 - Stability: extreme CROSS settings could stall an oscillator and crash the delay; guarded, and a fuzz test (random patches) added to the checks.

@@ -1,0 +1,285 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (ULIS-DMNA) */
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include <cmath>
+
+/* ------------------------------------------------------------------------------- parameters --- */
+juce::String udValueText(int i, float v)
+{
+    char t[40];
+    ud_value_text(i, v, t, (int)sizeof t);
+    return juce::String(t);
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout UdProcessor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    std::vector<float> def((size_t)UD_NPARAM);
+    ud_preset_values(0, def.data());
+    for (int i = 0; i < UD_NPARAM; i++) {
+        const ud_param_t *d = ud_param_info(i);
+        juce::ParameterID id{ paramId(i), 1 };
+        if (d->kind == PK_CHOICE) {
+            juce::StringArray ch;
+            for (int k = 0; k < d->count; k++) ch.add(d->choice[k]);
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d->name, ch, (int)def[(size_t)i]));
+        } else if (d->kind == PK_SWITCH) {
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d->name, juce::StringArray{ "OFF", "ON" }, def[(size_t)i] > 0.5f ? 1 : 0));
+        } else {
+            layout.add(std::make_unique<juce::AudioParameterFloat>(
+                id, d->name, juce::NormalisableRange<float>(0.0f, 1.0f), def[(size_t)i],
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return udValueText(i, v); })));
+        }
+    }
+    return layout;
+}
+
+UdProcessor::UdProcessor()
+    : AudioProcessor(BusesProperties()
+                         .withOutput("Output", juce::AudioChannelSet::stereo(), true)
+                         .withInput("EXT In", juce::AudioChannelSet::stereo(), false)),
+      apvts(*this, nullptr, "ULISDMNA", createLayout())
+{
+    for (int i = 0; i < UD_NPARAM; i++) {
+        params.push_back(apvts.getParameter(paramId(i)));
+        raw.push_back(apvts.getRawParameterValue(paramId(i)));
+        sent[i] = -1.0f;
+    }
+    for (int m = 0; m < 2; m++) {
+        for (int k = 0; k < 4; k++) voiceNote[m][k].store(-1);
+        env1[m].store(0); env2[m].store(0); lfo1[m].store(0); lfo2[m].store(0); meter[m].store(0);
+    }
+    engine = ud_new(44100.0f);
+    uiScale.store(lastScale());
+    loadUserPresets();
+}
+
+static juce::File settingsFile()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("ULIS-DMNA").getChildFile("settings.xml");
+}
+float UdProcessor::lastScale()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile()))
+        return (float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale", 0.62));
+    return 0.62f;
+}
+void UdProcessor::rememberScale(float s)
+{
+    juce::XmlElement xml("ULISSETTINGS");
+    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
+    xml.setAttribute("uiScale", (double)juce::jlimit(0.4f, 1.5f, s));
+    settingsFile().getParentDirectory().createDirectory();
+    xml.writeTo(settingsFile());
+}
+
+UdProcessor::~UdProcessor() { ud_free(engine); }
+
+bool UdProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+    auto out = layouts.getMainOutputChannelSet();
+    if (out != juce::AudioChannelSet::stereo() && out != juce::AudioChannelSet::mono()) return false;
+    auto in = layouts.getMainInputChannelSet();
+    return in.isDisabled() || in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono();
+}
+
+void UdProcessor::prepareToPlay(double sampleRate, int)
+{
+    const juce::ScopedLock sl(stateLock);
+    ud_set_rate(engine, (float)sampleRate);
+    for (int i = 0; i < UD_NPARAM; i++) sent[i] = -1.0f;
+    sendParams(true);
+    keyboardState.reset();
+}
+
+void UdProcessor::sendParams(bool all)
+{
+    for (int i = 0; i < UD_NPARAM; i++) {
+        float v = raw[(size_t)i]->load();
+        if (all || v != sent[i]) { ud_param(engine, i, v); sent[i] = v; }
+    }
+}
+
+void UdProcessor::setValue(int i, float v)
+{
+    auto *p = params[(size_t)i];
+    p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(0.0f, ud_param_max(i), v)));
+}
+
+/* ------------------------------------------------------------------------------------ MIDI --- */
+void UdProcessor::handleMidi(const juce::MidiMessage &m)
+{
+    if (m.isNoteOn()) { ud_note_on(engine, m.getNoteNumber(), m.getFloatVelocity()); midiActivity.store(1); }
+    else if (m.isNoteOff()) ud_note_off(engine, m.getNoteNumber());
+    else if (m.isPitchWheel()) ud_bend(engine, (float)(m.getPitchWheelValue() - 8192) / 8192.0f);
+    else if (m.isChannelPressure()) ud_pressure(engine, (float)m.getChannelPressureValue() / 127.0f);
+    else if (m.isAftertouch()) ud_pressure(engine, (float)m.getAfterTouchValue() / 127.0f);
+    else if (m.isController()) {
+        int cc = m.getControllerNumber(), v = m.getControllerValue();
+        if (cc == 1) ud_modwheel(engine, (float)v / 127.0f);
+        else if (cc == 11) ud_expression(engine, (float)v / 127.0f);
+        else if (cc == 64) ud_sustain(engine, v >= 64);
+        else if (cc == 74) ud_brightness(engine, (float)v / 127.0f);   /* (around the CUTOFF knob: never holds it) */
+        else if (cc == 120 || cc == 123) ud_all_off(engine);
+    } else if (m.isAllNotesOff()) ud_all_off(engine);
+}
+
+void UdProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const juce::ScopedTryLock sl(stateLock);
+    int n = buffer.getNumSamples();
+    if (!sl.isLocked()) { buffer.clear(); return; }
+    keyboardState.processNextMidiBuffer(midi, 0, n, true);
+    sendParams(false);
+    ud_offline(engine, isNonRealtime() ? 1 : 0);
+    {
+        float bpm = 0.0f; double ppq = 0.0; bool playing = false;
+        if (auto *ph = getPlayHead())
+            if (auto pos = ph->getPosition()) {
+                if (auto b = pos->getBpm()) bpm = (float)*b;
+                if (auto q = pos->getPpqPosition()) ppq = *q;
+                playing = pos->getIsPlaying();
+            }
+        ud_transport(engine, bpm, ppq, playing ? 1 : 0);
+        tempo.store(bpm > 0.0f ? bpm : 40.0f + 200.0f * value(P_TEMPO));
+    }
+    if (panicRequest.exchange(0)) ud_all_off(engine);
+
+    /* the audio input (EXT): copied first, since the output may share its buffer */
+    int nin = getTotalNumInputChannels();
+    std::vector<float> inL, inR;
+    const float *il = nullptr, *ir = nullptr;
+    if (nin > 0) {
+        inL.assign(buffer.getReadPointer(0), buffer.getReadPointer(0) + n);
+        inR.assign(buffer.getReadPointer(nin > 1 ? 1 : 0), buffer.getReadPointer(nin > 1 ? 1 : 0) + n);
+        il = inL.data(); ir = inR.data();
+    }
+    float *l = buffer.getWritePointer(0);
+    float *r = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+    std::vector<float> tmp;
+    if (!r) { tmp.resize((size_t)n); r = tmp.data(); }
+    int pos = 0;
+    for (const auto meta : midi) {
+        int at = juce::jlimit(0, n, meta.samplePosition);
+        if (at > pos) { ud_render(engine, il ? il + pos : nullptr, ir ? ir + pos : nullptr, l + pos, r + pos, at - pos); pos = at; }
+        handleMidi(meta.getMessage());
+    }
+    if (pos < n) ud_render(engine, il ? il + pos : nullptr, ir ? ir + pos : nullptr, l + pos, r + pos, n - pos);
+    if (buffer.getNumChannels() == 1) for (int i = 0; i < n; i++) l[i] = 0.5f * (l[i] + r[i]);
+    for (int c = 2; c < buffer.getNumChannels(); c++) buffer.clear(c, 0, n);
+    for (int m = 0; m < 2; m++) {
+        int notes[4] = { -1, -1, -1, -1 };
+        int nv = ud_voices(engine, m, notes);
+        for (int k = 0; k < 4; k++) voiceNote[m][k].store(k < nv ? notes[k] : -2);
+        env1[m].store(ud_env(engine, m, 0)); env2[m].store(ud_env(engine, m, 1));
+        lfo1[m].store(ud_lfo(engine, m, 0)); lfo2[m].store(ud_lfo(engine, m, 1));
+        meter[m].store(ud_level(engine, m));
+    }
+}
+
+/* -------------------------------------------------------------------------------- programs --- */
+static bool keptOnProgramChange(int i) { return i == P_QUALITY || i == P_VOLUME; }   /* (settings, not sound) */
+
+void UdProcessor::setCurrentProgram(int index)
+{
+    if (index < 0 || index >= getNumPrograms()) return;
+    program = index;
+    std::vector<float> v((size_t)UD_NPARAM);
+    if (index < UD_NPRESETS) ud_preset_values(index, v.data());
+    else v = userPresets[(size_t)(index - UD_NPRESETS)].v;
+    for (int i = 0; i < UD_NPARAM; i++) {
+        if (keptOnProgramChange(i)) continue;
+        auto *p = params[(size_t)i];
+        p->setValueNotifyingHost(p->convertTo0to1(v[(size_t)i]));
+    }
+    updateHostDisplay(ChangeDetails().withProgramChanged(true));
+}
+
+const juce::String UdProcessor::getProgramName(int index)
+{
+    if (index >= 0 && index < UD_NPRESETS) return UD_PRESETS[index].name;
+    if (index >= UD_NPRESETS && index < getNumPrograms()) return userPresets[(size_t)(index - UD_NPRESETS)].name;
+    return {};
+}
+
+juce::File UdProcessor::presetFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("ULIS-DMNA").getChildFile("Presets");
+}
+
+void UdProcessor::loadUserPresets()
+{
+    userPresets.clear();
+    auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.ulis");
+    files.sort();
+    std::vector<float> def((size_t)UD_NPARAM);
+    ud_preset_values(0, def.data());
+    for (auto &f : files)
+        if (auto xml = juce::XmlDocument::parse(f)) {
+            if (!xml->hasTagName("ULISPRESET")) continue;
+            UserPreset u;
+            u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
+            u.v.resize((size_t)UD_NPARAM);
+            for (int i = 0; i < UD_NPARAM; i++)
+                u.v[(size_t)i] = juce::jlimit(0.0f, ud_param_max(i), (float)xml->getDoubleAttribute("p" + juce::String(i), def[(size_t)i]));
+            userPresets.push_back(std::move(u));
+        }
+}
+
+int UdProcessor::savePreset(const juce::String &name)
+{
+    auto clean = name.trim().toUpperCase().substring(0, 20);
+    if (clean.isEmpty()) return -1;
+    juce::XmlElement xml("ULISPRESET");
+    xml.setAttribute("name", clean);
+    xml.setAttribute("version", 1);
+    for (int i = 0; i < UD_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)value(i));
+    auto folder = presetFolder();
+    folder.createDirectory();
+    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".ulis"))) return -1;
+    loadUserPresets();
+    for (size_t i = 0; i < userPresets.size(); i++)
+        if (userPresets[i].name == clean) {
+            program = UD_NPRESETS + (int)i;
+            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+            return program;
+        }
+    return -1;
+}
+
+void UdProcessor::copyModule(int from)
+{
+    for (int i = 0; i < MP_COUNT; i++) setValue(PP(!from, i), value(PP(from, i)));
+}
+void UdProcessor::swapModules()
+{
+    for (int i = 0; i < MP_COUNT; i++) {
+        float a = value(P1(i)), b = value(P2(i));
+        setValue(P1(i), b); setValue(P2(i), a);
+    }
+}
+
+/* ----------------------------------------------------------------------------------- state --- */
+void UdProcessor::getStateInformation(juce::MemoryBlock &dest)
+{
+    auto state = apvts.copyState();
+    std::unique_ptr<juce::XmlElement> xml(state.createXml());
+    xml->setAttribute("program", program);
+    xml->setAttribute("uiScale", (double)uiScale.load());
+    copyXmlToBinary(*xml, dest);
+}
+
+void UdProcessor::setStateInformation(const void *data, int size)
+{
+    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
+    if (!xml || !xml->hasTagName(apvts.state.getType())) return;
+    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
+    uiScale.store((float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale", (double)lastScale())));
+    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+}
+
+juce::AudioProcessorEditor *UdProcessor::createEditor() { return new UdEditor(*this); }
+
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new UdProcessor(); }

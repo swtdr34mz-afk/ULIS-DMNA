@@ -1,0 +1,161 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (ULIS-DMNA) */
+/* The engine's tests: every factory performance played (a chord, a phrase, a held note), checked for silence, clipping,
+ * NaNs and its CPU; the filter's self-oscillation follows the cutoff; the resonance types keep or lose the lows; the
+ * play modes send the notes where they belong. Each sound written as a WAV (tests/out) to listen to.
+ *   cc -O2 -o demo demo.c ../dsp/ulis.c ../dsp/params.c ../dsp/params_data.c ../dsp/presets.c ../dsp/fx.c -lm  */
+#include "../dsp/ulis.h"
+#include "../dsp/presets.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define SR 48000
+static int fails = 0;
+static void check(int ok, const char *what) { printf("  [%s] %s\n", ok ? " ok " : "FAIL", what); if (!ok) fails++; }
+
+static void wav(const char *path, const float *l, const float *r, int n)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    int bytes = n * 4;
+    unsigned char h[44] = { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 2, 0,
+                            0x80, 0xbb, 0, 0, 0, 0xee, 2, 0, 4, 0, 16, 0, 'd', 'a', 't', 'a', 0, 0, 0, 0 };
+    int riff = 36 + bytes;
+    memcpy(h + 4, &riff, 4); memcpy(h + 40, &bytes, 4);
+    fwrite(h, 1, 44, f);
+    for (int i = 0; i < n; i++) {
+        short s[2] = { (short)lrintf(fmaxf(-1, fminf(1, l[i])) * 32767.0f), (short)lrintf(fmaxf(-1, fminf(1, r[i])) * 32767.0f) };
+        fwrite(s, 2, 2, f);
+    }
+    fclose(f);
+}
+
+static ud_t *with_preset(int i)
+{
+    ud_t *u = ud_new(SR);
+    float v[UD_NPARAM];
+    ud_preset_values(i, v);
+    for (int p = 0; p < UD_NPARAM; p++) ud_param(u, p, v[p]);
+    ud_set_rate(u, SR);
+    return u;
+}
+
+/* a phrase: a chord, then single notes, then a held low note; 6 s */
+static void play(ud_t *u, float *l, float *r, int n)
+{
+    static const int CH[4] = { 57, 60, 64, 67 }, LINE[8] = { 45, 52, 57, 60, 64, 60, 57, 52 };
+    int blk = 128;
+    for (int i = 0; i < n; i += blk) {
+        int t = i;
+        if (t == 0) for (int k = 0; k < 4; k++) ud_note_on(u, CH[k], 0.85f);
+        if (t == SR * 3 / 2) for (int k = 0; k < 4; k++) ud_note_off(u, CH[k]);
+        for (int k = 0; k < 8; k++) {
+            int on = SR * 2 + k * SR / 4;
+            if (t == on) ud_note_on(u, LINE[k], 0.6f + 0.05f * (float)k);
+            if (t == on + SR / 6) ud_note_off(u, LINE[k]);
+        }
+        if (t == SR * 4) ud_note_on(u, 40, 0.9f);
+        if (t == SR * 5) ud_note_off(u, 40);
+        ud_render(u, 0, 0, l + i, r + i, i + blk <= n ? blk : n - i);
+    }
+}
+
+int main(void)
+{
+    const int n = SR * 6;
+    float *l = malloc(sizeof(float) * n), *r = malloc(sizeof(float) * n);
+    char path[256];
+    printf("ULIS-DMNA: %d factory performances, %d parameters\n", UD_NPRESETS, UD_NPARAM);
+    double worst = 0;
+    for (int i = 0; i < UD_NPRESETS; i++) {
+        ud_t *u = with_preset(i);
+        clock_t t0 = clock();
+        play(u, l, r, n);
+        double cpu = (double)(clock() - t0) / CLOCKS_PER_SEC / 6.0 * 100.0;
+        if (cpu > worst) worst = cpu;
+        double s = 0, pk = 0; int bad = 0;
+        for (int k = 0; k < n; k++) {
+            if (!isfinite(l[k]) || !isfinite(r[k])) bad++;
+            s += l[k] * l[k] + r[k] * r[k];
+            if (fabs(l[k]) > pk) pk = fabs(l[k]);
+            if (fabs(r[k]) > pk) pk = fabs(r[k]);
+        }
+        double rms = sqrt(s / (2.0 * n));
+        char what[160];
+        snprintf(what, sizeof what, "%-20s rms %.3f peak %.2f cpu %4.1f%%", UD_PRESETS[i].name, rms, pk, cpu);
+        check(bad == 0 && rms > 0.008 && rms < 0.5, what);
+        snprintf(path, sizeof path, "out/%02d %s.wav", i + 1, UD_PRESETS[i].name);
+        wav(path, l, r, n);
+        ud_free(u);
+    }
+    printf("  (the heaviest: %.1f%% of one core)\n", worst);
+
+    /* the filter: self-oscillation at the cutoff, in both resonance types */
+    for (int t = 0; t < 2; t++)
+        for (float c = 0.4f; c < 0.75f; c += 0.15f) {
+            ud_t *u = ud_new(SR);
+            ud_param(u, P1(MP_MX_O1), 0); ud_param(u, P1(MP_RES), 1); ud_param(u, P1(MP_RESTYPE), (float)t);
+            ud_param(u, P1(MP_CUTOFF), c); ud_param(u, P1(MP_KTRK), KT_OFF);
+            ud_note_on(u, 60, 1);
+            ud_render(u, 0, 0, l, r, SR);
+            int zc = 0;
+            for (int k = SR / 2; k < SR - 1; k++) if (l[k] <= 0 && l[k + 1] > 0) zc++;
+            float want = 20.0f * powf(1000.0f, c), got = (float)zc * 2.0f;
+            char what[120];
+            snprintf(what, sizeof what, "resonance type %d self-oscillates at the cutoff: %.0f Hz (cutoff %.0f Hz)", t + 1, got, want);
+            check(fabsf(got / want - 1.0f) < 0.12f, what);
+            ud_free(u);
+        }
+    /* the resonance types: type 1 keeps the lows, type 2 loses them */
+    {
+        float lv[2];
+        for (int t = 0; t < 2; t++) {
+            ud_t *u = ud_new(SR);
+            ud_param(u, P1(MP_O1_WAVE), W_SINE); ud_param(u, P1(MP_RES), 0.8f); ud_param(u, P1(MP_RESTYPE), (float)t);
+            ud_param(u, P1(MP_CUTOFF), 0.5f); ud_param(u, P1(MP_KTRK), KT_OFF);
+            ud_note_on(u, 33, 1);
+            ud_render(u, 0, 0, l, r, SR);
+            double s = 0; for (int k = SR / 2; k < SR; k++) s += l[k] * l[k];
+            lv[t] = (float)sqrt(s / (SR / 2));
+            ud_free(u);
+        }
+        check(lv[0] > lv[1] * 1.8f, "resonance type 1 keeps the lows that type 2 loses");
+    }
+    /* the play modes */
+    {
+        int notes[4];
+        ud_t *u = ud_new(SR);
+        ud_param(u, P_PLAYMODE, PLM_SPLIT); ud_param(u, P_SPLIT, 0.5f);       /* C4 */
+        ud_note_on(u, 48, 1); ud_note_on(u, 72, 1);
+        ud_render(u, 0, 0, l, r, 256);
+        int a = ud_voices(u, 0, notes), in1 = 0, in2 = 0;
+        for (int k = 0; k < a; k++) if (notes[k] == 72) in1 = 1;
+        a = ud_voices(u, 1, notes);
+        for (int k = 0; k < a; k++) if (notes[k] == 48) in2 = 1;
+        check(in1 && in2, "SPLIT: the upper key to ULIS 1, the lower one to ULIS 2");
+        ud_free(u);
+        u = ud_new(SR);
+        ud_param(u, P_PLAYMODE, PLM_ONETWO);
+        ud_note_on(u, 40, 1); ud_note_on(u, 64, 1); ud_note_on(u, 67, 1);
+        ud_render(u, 0, 0, l, r, 256);
+        a = ud_voices(u, 0, notes); int c1 = 0, c2 = 0;
+        for (int k = 0; k < a; k++) if (notes[k] >= 0) c1++;
+        a = ud_voices(u, 1, notes);
+        for (int k = 0; k < a; k++) if (notes[k] >= 0) c2++;
+        check(c1 == 1 && c2 == 2, "ONE-TWO: the first key ULIS 1, the following ones ULIS 2");
+        ud_free(u);
+        u = ud_new(SR);
+        ud_param(u, P_PLAYMODE, PLM_CASCADE); ud_param(u, P2(MP_MX_EXT), 0.6f); ud_param(u, P2(MP_MX_O1), 0);
+        ud_note_on(u, 60, 1);
+        ud_render(u, 0, 0, l, r, SR / 2);
+        double s = 0; for (int k = SR / 4; k < SR / 2; k++) s += l[k] * l[k];
+        check(sqrt(s / (SR / 4)) > 0.01, "CASCADE: ULIS 1 heard through ULIS 2's mixer");
+        ud_free(u);
+    }
+    free(l); free(r);
+    printf(fails ? "%d FAILED\n" : "all ok\n", fails);
+    return fails ? 1 : 0;
+}

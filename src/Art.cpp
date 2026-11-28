@@ -1,0 +1,466 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (ULIS-DMNA) */
+#include "Art.h"
+#include <cmath>
+#include <map>
+#include <vector>
+
+using juce::Colour;
+using juce::Image;
+
+namespace {
+constexpr float PI = 3.14159265f;
+constexpr float LIGHT = -2.36f;          /* the light's direction (radians, 0 = up, clockwise): the top left */
+
+struct Rng {
+    juce::uint32 s;
+    explicit Rng(juce::uint32 seed) : s(seed | 1u) {}
+    float next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (float)(s >> 8) / 16777216.0f; }   /* 0..1 */
+    float bi() { return next() * 2.0f - 1.0f; }
+};
+inline juce::uint8 clamp8(float v) { return (juce::uint8)juce::jlimit(0, 255, (int)std::lround(v)); }
+inline juce::uint32 hash2(int x, int y, juce::uint32 seed)
+{
+    juce::uint32 h = (juce::uint32)x * 374761393u + (juce::uint32)y * 668265263u + seed * 2246822519u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return h ^ (h >> 16);
+}
+inline float hf(juce::uint32 h) { return (float)(h & 0xffffff) / 16777216.0f; }
+/* smooth value noise (for the hide's slow variations and its folds) */
+float vnoise(float x, float y, juce::uint32 seed)
+{
+    int xi = (int)std::floor(x), yi = (int)std::floor(y);
+    float fx = x - (float)xi, fy = y - (float)yi;
+    fx = fx * fx * (3.0f - 2.0f * fx); fy = fy * fy * (3.0f - 2.0f * fy);
+    float a = hf(hash2(xi, yi, seed)), b = hf(hash2(xi + 1, yi, seed)), c = hf(hash2(xi, yi + 1, seed)), d = hf(hash2(xi + 1, yi + 1, seed));
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+} // namespace
+
+namespace ud_art {
+
+static inline float crestOf(float c) { return juce::jlimit(0.0f, 1.0f, (c - 0.35f) * 2.5f); }
+
+/* ------------------------------------------------------------------------------- the leather --- */
+/* the grain: pebbles (a jittered cell pattern: each pebble a soft dome, the creases between them dark), finer pebbles
+ * inside the big ones, pores, slow variations of the hide, a few creases; lit as a height field (a soft diffuse
+ * light and the satin sheen leather has), warm black */
+Image leather(int w, int h, juce::uint32 seed, const std::vector<juce::Rectangle<float>> &wear)
+{
+    const int W = (int)((float)w * SCALE), H = (int)((float)h * SCALE);
+    std::vector<float> ht((size_t)W * (size_t)H);
+    const float cell = 5.2f * SCALE, cell2 = 2.1f * SCALE;
+    auto worley = [&](float x, float y, float c, juce::uint32 sd, float &f1, float &f2) {
+        float gx = x / c, gy = y / c;
+        int ix = (int)std::floor(gx), iy = (int)std::floor(gy);
+        f1 = f2 = 9.0f;
+        for (int j = -1; j <= 1; j++)
+            for (int i = -1; i <= 1; i++) {
+                juce::uint32 hh = hash2(ix + i, iy + j, sd);
+                float px = (float)(ix + i) + 0.15f + 0.7f * hf(hh), py = (float)(iy + j) + 0.15f + 0.7f * hf(hh * 2654435761u);
+                float dx = gx - px, dy = (gy - py) * (0.85f + 0.3f * hf(hh * 40503u));
+                float d = std::sqrt(dx * dx + dy * dy);
+                if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+            }
+    };
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            float fx = (float)x, fy = (float)y;
+            /* the grain flows a little (a hide is never a grid) */
+            float wx = fx + 6.0f * SCALE * (vnoise(fx * 0.004f, fy * 0.004f, seed + 7) - 0.5f);
+            float wy = fy + 6.0f * SCALE * (vnoise(fx * 0.004f + 9.1f, fy * 0.004f, seed + 7) - 0.5f);
+            float a1, a2, b1, b2;
+            worley(wx, wy, cell, seed, a1, a2);
+            worley(wx, wy, cell2, seed + 99, b1, b2);
+            float crease = std::min(1.0f, (a2 - a1) * 3.2f);              /* 0 in the crease, 1 on the pebble */
+            float dome = std::sqrt(std::max(0.0f, 1.0f - a1 * a1 * 1.1f));
+            float fine = std::min(1.0f, (b2 - b1) * 2.6f);
+            float v = 0.55f * crease * (0.6f + 0.4f * dome) + 0.18f * fine;
+            v += 0.25f * vnoise(fx * 0.012f, fy * 0.012f, seed + 3);       /* (the hide's slow rise and fall) */
+            ht[(size_t)y * (size_t)W + (size_t)x] = v;
+        }
+    Image img(Image::RGB, W, H, false);
+    Image::BitmapData bd(img, Image::BitmapData::writeOnly);
+    /* the light: the room's soft light from the top left, and a lamp above the panel (over its
+       top left, where the room's light comes from): its pool on the leather and, under it, its reflection in the grain's sheen. The eye
+       straight above, so a pebble shines where its slope sends the lamp's light up */
+    const float lx = -0.62f, ly = -0.68f, lz = 0.38f;
+    const float lampX = 0.15f * (float)W, lampY = 0.10f * (float)H, lampZ = 0.42f * (float)W;
+    /* the worn places: where hands rest and push, the grain is polished a little smoother and shinier */
+    auto worn = [&](float px, float py) {
+        float u = px / SCALE, v = py / SCALE, s = 0.0f;
+        for (auto &r : wear) {
+            float dx = std::max(0.0f, std::max(r.getX() - u, u - r.getRight())), dy = std::max(0.0f, std::max(r.getY() - v, v - r.getBottom()));
+            float d = std::sqrt(dx * dx + dy * dy);
+            s = std::max(s, std::exp(-d * d / 300.0f) * (0.7f + 0.3f * vnoise(u * 0.08f, v * 0.08f, seed + 21)));
+        }
+        return s;
+    };
+    Rng rng(seed ^ 0xA5A5u);
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            auto at = [&](int xx, int yy) { xx = juce::jlimit(0, W - 1, xx); yy = juce::jlimit(0, H - 1, yy); return ht[(size_t)yy * (size_t)W + (size_t)xx]; };
+            float c = at(x, y);
+            float wr = wear.empty() ? 0.0f : worn((float)x, (float)y);
+            float bump = 2.2f * (1.0f - 0.45f * wr);                     /* (worn grain is flatter) */
+            float dx = (at(x + 1, y) - at(x - 1, y)) * bump, dy = (at(x, y + 1) - at(x, y - 1)) * bump;
+            float nx = -dx, ny = -dy, nz = 1.0f, nl = std::sqrt(nx * nx + ny * ny + nz * nz);
+            nx /= nl; ny /= nl; nz /= nl;
+            float diff = std::max(0.0f, nx * lx + ny * ly + nz * lz);
+            /* the room's sheen: faint, everywhere */
+            float hx = lx, hy = ly, hz = lz + 1.0f, hl = std::sqrt(hx * hx + hy * hy + hz * hz);
+            float sheen = std::pow(std::max(0.0f, (nx * hx + ny * hy + nz * hz) / hl), 22.0f);
+            /* the lamp */
+            float qx = lampX - (float)x, qy = lampY - (float)y, qz = lampZ, ql = std::sqrt(qx * qx + qy * qy + qz * qz);
+            qx /= ql; qy /= ql; qz /= ql;
+            float lampDiff = std::max(0.0f, nx * qx + ny * qy + nz * qz) * (lampZ * lampZ) / (ql * ql);
+            /* the lamp's reflection: a soft gloss (the hide's broad shape, the grain only tilting it a little), its
+               brightness broken up by the pebbles' tops and the creases */
+            float sx = nx * 0.3f, sy = ny * 0.3f, sz = 1.0f, sl = std::sqrt(sx * sx + sy * sy + sz * sz);
+            sx /= sl; sy /= sl; sz /= sl;
+            float bx = qx, by = qy, bz = qz + 1.0f, bl = std::sqrt(bx * bx + by * by + bz * bz);
+            float nh = std::max(0.0f, (sx * bx + sy * by + sz * bz) / bl);
+            float gloss = std::pow(nh, 40.0f + 30.0f * wr);
+            float glint = std::pow(std::max(0.0f, (nx * bx + ny * by + nz * bz) / bl), 120.0f);
+            float lampSpec = gloss * (0.25f + 0.75f * c * c) * (0.6f + 0.4f * crestOf(c)) + 0.6f * glint * gloss;
+            float base = 10.0f + 7.0f * c;
+            float v = base + 8.0f * diff + 7.0f * lampDiff * lampDiff + 10.0f * sheen * (0.4f + 0.6f * c)
+                      + 70.0f * lampSpec * (1.0f + 0.35f * wr) + 1.5f * wr;
+            if (rng.next() < 0.004f) v *= 0.55f;                          /* a pore */
+            /* the lamp warm, the hide a warm black */
+            float warmth = std::min(1.0f, lampSpec * 3.0f);
+            float r = v * 1.04f + 1.0f + 4.0f * warmth, g = v * 0.985f + 1.5f * warmth, b = v * 0.955f - 1.0f * warmth;
+            bd.setPixelColour(x, y, Colour(clamp8(r), clamp8(g), clamp8(b)));
+        }
+    return img;
+}
+
+/* a stitched seam: the leather pressed down along the line, the needle holes, and the thread (a deep red, each stitch
+ * a little differently tensioned, catching the light on its twist) */
+void seam(juce::Graphics &g, const juce::Path &p, juce::uint32 seed)
+{
+    /* the groove the stitching sits in */
+    g.setColour(Colour(0xb0000000));
+    g.strokePath(p, juce::PathStrokeType(2.6f));
+    g.setColour(Colour(0x16ffffff));
+    g.strokePath(p, juce::PathStrokeType(0.7f), juce::AffineTransform::translation(0.6f, 1.6f));
+    Rng r(seed);
+    juce::PathFlatteningIterator it(p, juce::AffineTransform(), 0.2f);
+    float stitch = 4.4f, gap = 2.2f;
+    float carry = 0.0f;
+    bool on = true;
+    std::vector<juce::Point<float>> pts;
+    while (it.next()) {
+        juce::Point<float> a((float)it.x1, (float)it.y1), b((float)it.x2, (float)it.y2);
+        float len = a.getDistanceFrom(b), pos = 0.0f;
+        while (pos < len) {
+            float need = (on ? stitch * (0.93f + 0.14f * r.next()) : gap * (0.9f + 0.2f * r.next())) - carry;
+            if (pos + need <= len) {
+                pts.push_back(a + (b - a) * ((pos + need) / std::max(len, 1e-4f)));
+                pos += need; carry = 0.0f; on = !on;
+            } else { carry += len - pos; pos = len; }
+        }
+    }
+    juce::Point<float> start;
+    bool have = false;
+    on = true;
+    if (!p.isEmpty()) { juce::PathFlatteningIterator i2(p); if (i2.next()) { start = { (float)i2.x1, (float)i2.y1 }; have = true; } }
+    if (!have) return;
+    juce::Point<float> prev = start;
+    float wob = 0.0f, wobv = 0.0f;
+    for (auto &q : pts) {
+        wobv += (r.bi() * 0.35f - wobv) * 0.2f;              /* (a hand-guided seam: it drifts a little) */
+        wob = juce::jlimit(-0.6f, 0.6f, wob + wobv * 0.25f);
+        if (on) {
+            float jx = r.bi() * 0.15f + wob * 0.5f, jy = r.bi() * 0.15f + wob;
+            juce::Point<float> s0 = prev + juce::Point<float>(jx, jy), s1 = q + juce::Point<float>(-jx, jy);
+            /* the holes */
+            g.setColour(Colour(0xe0000000));
+            g.fillEllipse(s0.x - 0.75f, s0.y - 0.75f, 1.5f, 1.5f);
+            g.fillEllipse(s1.x - 0.75f, s1.y - 0.75f, 1.5f, 1.5f);
+            /* the thread: its shadow, its body, its twist's highlight */
+            float tone = 0.85f + 0.3f * r.next();
+            g.setColour(Colour(0x90000000));
+            g.drawLine(s0.x + 0.4f, s0.y + 0.7f, s1.x + 0.4f, s1.y + 0.7f, 1.6f);
+            g.setColour(Colour(clamp8(150.0f * tone), clamp8(16.0f * tone), clamp8(22.0f * tone)));
+            g.drawLine(s0.x, s0.y, s1.x, s1.y, 1.45f);
+            auto mid = (s0 + s1) * 0.5f;
+            g.setColour(Colour(0xffff6a6a).withAlpha(0.35f + 0.25f * r.next()));
+            g.drawLine(mid.x - (s1.x - s0.x) * 0.22f, mid.y - (s1.y - s0.y) * 0.22f - 0.25f,
+                       mid.x + (s1.x - s0.x) * 0.18f, mid.y + (s1.y - s0.y) * 0.18f - 0.25f, 0.45f);
+        }
+        prev = q;
+        on = !on;
+    }
+}
+
+/* the drawn images kept: plain pointers, freed when the last editor closes (never function statics, which would be
+ * freed while the host unloads the plugin) */
+static std::map<long, Image> *knobCache = nullptr;
+static std::map<int, Image> *faderCache = nullptr;
+void releaseCaches()
+{
+    delete knobCache; knobCache = nullptr;
+    delete faderCache; faderCache = nullptr;
+}
+
+/* ------------------------------------------------------------------------------- the knobs --- */
+/* a black knob as on the DMNO: a knurled skirt, a satin top that is a shade lighter, a fine chamfer. Each one its own:
+ * a hair lighter or darker, its sheen turned a little, a thumb-polished patch, scuffs, a print, dust in the knurls */
+Image knob(float d, juce::uint32 variant)
+{
+    if (knobCache == nullptr) knobCache = new std::map<long, Image>();
+    auto &cache = *knobCache;
+    int key = (int)std::lround(d * 10.0f);
+    long ck = (long)key * 100000L + (long)(variant % 99991u);
+    if (auto it = cache.find(ck); it != cache.end()) return it->second;
+    Rng rv(variant * 2654435761u + 0x51EDu);
+    const float bright = 1.0f + rv.bi() * 0.08f, turn = rv.bi() * 0.25f;
+    float size = d + 28.0f;
+    Image img(Image::ARGB, (int)(size * SCALE), (int)(size * SCALE), true);
+    juce::Graphics g(img);
+    g.addTransform(juce::AffineTransform::scale(SCALE));
+    float cx = size * 0.5f, cy = size * 0.5f - 2.0f, R = d * 0.5f;
+    juce::Path disc; disc.addEllipse(cx - R, cy - R, d, d);
+    /* the shadows on the leather: a wide soft one and the contact */
+    juce::DropShadow(Colour(0xd0000000), 11, { 2, 6 }).drawForPath(g, disc);
+    juce::DropShadow(Colour(0xc0000000), 3, { 0, 2 }).drawForPath(g, disc);
+    /* the skirt: knurls, each ridge lit by its angle to the light */
+    g.setColour(Colour(0xff0c0c0d)); g.fillPath(disc);
+    const int N = (int)(d * 1.7f);
+    for (int i = 0; i < N; i++) {
+        float a = 2.0f * PI * ((float)i + 0.5f) / (float)N;
+        float L = 0.5f + 0.5f * std::cos(a - LIGHT);
+        float b = (12.0f + 52.0f * L * L * L) * bright;
+        if (rv.next() < 0.04f) b = b * 1.5f + 6.0f;                 /* (a ridge polished by a thumb) */
+        g.setColour(Colour(clamp8(b), clamp8(b), clamp8(b + 1)));
+        float r0 = R * 0.8f, r1 = R - 0.6f;
+        g.drawLine(cx + std::sin(a) * r0, cy - std::cos(a) * r0, cx + std::sin(a) * r1, cy - std::cos(a) * r1, 0.9f);
+        if (rv.next() < 0.05f) {                                     /* (dust settled in a groove) */
+            float rr = r0 + (r1 - r0) * rv.next();
+            g.setColour(Colour(0xffcfcac0).withAlpha(0.35f));
+            g.fillEllipse(cx + std::sin(a + PI / (float)N) * rr - 0.3f, cy - std::cos(a + PI / (float)N) * rr - 0.3f, 0.6f, 0.6f);
+        }
+    }
+    juce::ColourGradient rim(Colour(0x70ffffff), cx - R * 0.7f, cy - R * 0.7f, Colour(0x00ffffff), cx + R * 0.2f, cy + R * 0.2f, false);
+    g.setGradientFill(rim); g.drawEllipse(cx - R + 0.5f, cy - R + 0.5f, d - 1.0f, d - 1.0f, 0.9f);
+    /* the top: satin black plastic, a soft broad highlight toward the light, a chamfer */
+    float rc = R * 0.8f;
+    juce::Rectangle<float> top(cx - rc, cy - rc, 2 * rc, 2 * rc);
+    g.setColour(Colour(0xff050505)); g.drawEllipse(top.expanded(0.8f), 1.2f);
+    float tb = 30.0f * bright;
+    juce::ColourGradient tg(Colour(clamp8(tb + 14), clamp8(tb + 14), clamp8(tb + 15)), top.getX() + rc * (0.4f + turn * 0.2f), top.getY() + rc * 0.3f,
+                            Colour(clamp8(tb - 14), clamp8(tb - 14), clamp8(tb - 13)), top.getRight(), top.getBottom(), true);
+    g.setGradientFill(tg); g.fillEllipse(top);
+    {
+        juce::Graphics::ScopedSaveState ss(g);
+        juce::Path cp; cp.addEllipse(top);
+        g.reduceClipRegion(cp);
+        Rng tx((juce::uint32)key * 7919u + variant * 31u);
+        for (int i = 0; i < (int)(rc * rc * 1.2f); i++) {           /* (the plastic's fine matte texture) */
+            float px = top.getX() + tx.next() * top.getWidth(), py = top.getY() + tx.next() * top.getHeight();
+            g.setColour((tx.next() < 0.5f ? Colour(0xffffffff) : Colour(0xff000000)).withAlpha(0.03f + 0.03f * tx.next()));
+            g.fillRect(px, py, 0.5f, 0.5f);
+        }
+        juce::ColourGradient sheen(Colour(0x2affffff), cx - rc * 0.45f, cy - rc * 0.55f, Colour(0x00ffffff), cx + rc * 0.2f, cy + rc * 0.2f, true);
+        g.setGradientFill(sheen); g.fillEllipse(top);
+        int n = 2 + (int)(rv.next() * 5.0f);
+        for (int i = 0; i < n; i++) {                                /* scuffs */
+            float a = rv.next() * 2.0f * PI, rr = rc * (0.2f + 0.7f * rv.next()), len = 0.2f + rv.next() * 0.7f;
+            juce::Path arc;
+            arc.addCentredArc(cx, cy, rr, rr, 0.0f, a, a + len, true);
+            g.setColour(Colour(0xffffffff).withAlpha(0.04f + 0.07f * rv.next()));
+            g.strokePath(arc, juce::PathStrokeType(0.35f));
+        }
+        if (rv.next() < 0.45f) {                                     /* a fingerprint's oily sheen */
+            float fx = cx + rv.bi() * rc * 0.3f, fy = cy + rv.bi() * rc * 0.3f, fw = rc * (0.6f + 0.4f * rv.next());
+            juce::ColourGradient fp(Colour(0x14ffffff), fx, fy, Colour(0x00ffffff), fx + fw, fy, true);
+            g.setGradientFill(fp); g.fillEllipse(fx - fw, fy - fw * 0.8f, 2 * fw, 1.6f * fw);
+            g.setColour(Colour(0x0cffffff));
+            for (float r = 1.0f; r < fw; r += 0.8f) g.drawEllipse(fx - r, fy - r * 0.78f, 2 * r, 1.56f * r, 0.22f);
+        }
+    }
+    juce::ColourGradient ch(Colour(0x58ffffff), top.getX(), top.getY(), Colour(0x00ffffff), top.getCentreX(), top.getCentreY(), false);
+    g.setGradientFill(ch); g.drawEllipse(top.reduced(0.4f), 0.8f);
+    for (int i = 0, n = 1 + (int)(rv.next() * 4.0f); i < n; i++) {   /* dust on the top */
+        float a = rv.next() * 2.0f * PI, rr = rc * rv.next(), sz = 0.15f + rv.next() * 0.25f;
+        g.setColour(Colour(0xffd8d4ca).withAlpha(0.25f + 0.35f * rv.next()));
+        g.fillEllipse(cx + std::sin(a) * rr - sz, cy - std::cos(a) * rr - sz, 2 * sz, 2 * sz);
+    }
+    cache[ck] = img;
+    return img;
+}
+
+/* ------------------------------------------------------------------------------- the faders --- */
+Image faderCap(juce::uint32 variant)
+{
+    if (faderCache == nullptr) faderCache = new std::map<int, Image>();
+    int key = (int)(variant % 997u);
+    if (auto it = faderCache->find(key); it != faderCache->end()) return it->second;
+    Rng rv(variant * 69069u + 7u);
+    float br = 1.0f + rv.bi() * 0.08f;
+    Image im(Image::ARGB, (int)(44 * SCALE), (int)(36 * SCALE), true);
+    juce::Graphics g(im);
+    g.addTransform(juce::AffineTransform::scale(SCALE));
+    juce::Rectangle<float> c(4, 4, 36, 26);
+    juce::Path p; p.addRoundedRectangle(c, 3.0f);
+    juce::DropShadow(Colour(0xd0000000), 7, { 1, 6 }).drawForPath(g, p);
+    /* a black cap with two sloped faces meeting at a ridge, the white line in the ridge */
+    juce::ColourGradient top(Colour(clamp8(52 * br), clamp8(52 * br), clamp8(54 * br)), 0, c.getY(), Colour(clamp8(20 * br), clamp8(20 * br), clamp8(21 * br)), 0, c.getCentreY(), false);
+    g.setGradientFill(top); g.fillRoundedRectangle(c.withHeight(c.getHeight() * 0.5f), 3.0f);
+    juce::ColourGradient bot(Colour(clamp8(14 * br), clamp8(14 * br), clamp8(15 * br)), 0, c.getCentreY(), Colour(clamp8(30 * br), clamp8(30 * br), clamp8(31 * br)), 0, c.getBottom(), false);
+    g.setGradientFill(bot); g.fillRoundedRectangle(c.withTrimmedTop(c.getHeight() * 0.5f), 3.0f);
+    g.setColour(Colour(0x60ffffff)); g.drawLine(c.getX() + 2, c.getY() + 0.7f, c.getRight() - 2, c.getY() + 0.7f, 0.8f);
+    g.setColour(Colour(0xff030303)); g.drawRoundedRectangle(c, 3.0f, 0.9f);
+    g.setColour(Colour(0xffefefea).withAlpha(0.85f + 0.15f * rv.next())); g.fillRect(c.getX() + 3.0f, c.getCentreY() - 1.0f, c.getWidth() - 6.0f, 2.0f);
+    for (int i = 0; i < 3; i++) {                                    /* scuffs and dust */
+        float x = c.getX() + 3 + rv.next() * (c.getWidth() - 6), y = c.getY() + 2 + rv.next() * (c.getHeight() - 4);
+        g.setColour(Colour(0xffffffff).withAlpha(0.05f + 0.08f * rv.next()));
+        g.drawLine(x, y, x + 2.0f + rv.next() * 4.0f, y + rv.bi(), 0.35f);
+    }
+    (*faderCache)[key] = im;
+    return im;
+}
+
+void faderSlot(juce::Graphics &g, juce::Rectangle<float> r)
+{
+    g.setColour(Colour(0xff020202)); g.fillRoundedRectangle(r, r.getWidth() * 0.5f);
+    g.setColour(Colour(0x22ffffff)); g.drawLine(r.getX() + 0.5f, r.getBottom() + 0.8f, r.getRight() - 0.5f, r.getBottom() + 0.8f, 0.7f);
+    g.setColour(Colour(0x14ffffff)); g.drawLine(r.getRight() + 0.6f, r.getY() + 2, r.getRight() + 0.6f, r.getBottom() - 2, 0.6f);
+}
+
+/* ------------------------------------------------------------------------------ the toggles --- */
+void toggleWell(juce::Graphics &g, juce::Rectangle<float> r)
+{
+    float rad = std::min(r.getWidth(), r.getHeight()) * 0.5f;
+    g.setColour(Colour(0x30ffffff)); g.fillRoundedRectangle(r.translated(0, 1.0f).expanded(0.8f), rad + 0.8f);
+    juce::ColourGradient well(Colour(0xff000000), 0, r.getY(), Colour(0xff17171a), 0, r.getBottom(), false);
+    g.setGradientFill(well); g.fillRoundedRectangle(r, rad);
+    g.setColour(Colour(0xff000000)); g.drawRoundedRectangle(r, rad, 1.0f);
+}
+/* a bat lever seen from above: its round nut, the lever thrown toward tilt (its tip nearer the eye, so bigger) */
+void toggleLever(juce::Graphics &g, juce::Point<float> c, juce::Point<float> tilt, float s)
+{
+    float nut = s * 0.42f;
+    juce::ColourGradient ng(Colour(0xffc9cbce), c.x - nut * 0.5f, c.y - nut * 0.6f, Colour(0xff3a3b3e), c.x + nut, c.y + nut, true);
+    g.setGradientFill(ng); g.fillEllipse(c.x - nut, c.y - nut, 2 * nut, 2 * nut);
+    g.setColour(Colour(0xff0a0a0a)); g.drawEllipse(c.x - nut, c.y - nut, 2 * nut, 2 * nut, 0.7f);
+    auto tip = c + tilt * s;
+    float tr = s * 0.36f;
+    g.setColour(Colour(0x90000000)); g.drawLine(c.x + 1.0f, c.y + 2.2f, tip.x + 1.5f, tip.y + 3.0f, tr * 1.4f);   /* its shadow */
+    juce::ColourGradient lv(Colour(0xfff2f3f4), c.x - s * 0.2f, c.y - s * 0.3f, Colour(0xff55575b), tip.x + s * 0.3f, tip.y + s * 0.3f, false);
+    g.setGradientFill(lv);
+    juce::Path bat;
+    bat.startNewSubPath(c); bat.lineTo(tip);
+    g.strokePath(bat, juce::PathStrokeType(tr * 1.15f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.fillEllipse(tip.x - tr, tip.y - tr, 2 * tr, 2 * tr);
+    g.setColour(Colour(0xc0ffffff)); g.fillEllipse(tip.x - tr * 0.55f, tip.y - tr * 0.7f, tr * 0.7f, tr * 0.5f);
+}
+
+/* ------------------------------------------------------------------------------ the buttons --- */
+void rubberButton(juce::Graphics &g, juce::Rectangle<float> r, Colour body, bool down, juce::uint32 variant)
+{
+    Rng rv(variant * 2246822519u + 3u);
+    float rad = 3.0f;
+    juce::Path p; p.addRoundedRectangle(r, rad);
+    if (!down) juce::DropShadow(Colour(0xc0000000), 6, { 1, 4 }).drawForPath(g, p);
+    else juce::DropShadow(Colour(0xc0000000), 3, { 0, 1 }).drawForPath(g, p);
+    auto b = body.withMultipliedBrightness(1.0f + rv.bi() * 0.06f);
+    juce::ColourGradient gr(b.brighter(0.18f), 0, r.getY(), b.darker(0.35f), 0, r.getBottom(), false);
+    g.setGradientFill(gr); g.fillPath(p);
+    /* the cap's top a little dished: lighter rim at the top, a soft shine where thumbs press */
+    g.setColour(Colour(0x30ffffff)); g.drawLine(r.getX() + 2, r.getY() + 0.8f, r.getRight() - 2, r.getY() + 0.8f, 0.8f);
+    juce::ColourGradient th(Colour(0x12ffffff).withMultipliedAlpha(1.0f + rv.bi() * 0.5f), r.getCentreX(), r.getCentreY() + 2, Colour(0x00ffffff), r.getRight(), r.getCentreY(), true);
+    g.setGradientFill(th); g.fillRoundedRectangle(r.reduced(3.0f), rad);
+    g.setColour(Colour(0xff000000)); g.drawRoundedRectangle(r, rad, 0.9f);
+    for (int i = 0; i < 2; i++) {                                    /* dust on the cap */
+        float x = r.getX() + 3 + rv.next() * (r.getWidth() - 6), y = r.getY() + 3 + rv.next() * (r.getHeight() - 6);
+        g.setColour(Colour(0xffd8d4ca).withAlpha(0.2f + 0.25f * rv.next()));
+        g.fillEllipse(x, y, 0.5f, 0.5f);
+    }
+}
+
+void led(juce::Graphics &g, juce::Point<float> c, float r, Colour col, float on)
+{
+    g.setColour(Colour(0xff050505)); g.fillEllipse(c.x - r - 1.2f, c.y - r - 1.2f, 2 * r + 2.4f, 2 * r + 2.4f);
+    if (on > 0.02f) {
+        for (int i = 5; i >= 1; i--) { g.setColour(col.withAlpha(0.07f * on)); g.fillEllipse(c.x - r - (float)i * 1.2f, c.y - r - (float)i * 1.2f, 2 * r + (float)i * 2.4f, 2 * r + (float)i * 2.4f); }
+    }
+    juce::ColourGradient lg(col.brighter(0.9f).withAlpha(0.3f + 0.7f * on), c.x - r * 0.3f, c.y - r * 0.4f,
+                            col.withMultipliedBrightness(0.25f + 0.75f * on), c.x + r, c.y + r, true);
+    g.setGradientFill(lg); g.fillEllipse(c.x - r, c.y - r, 2 * r, 2 * r);
+    g.setColour(Colour(0x60ffffff)); g.fillEllipse(c.x - r * 0.5f, c.y - r * 0.6f, r * 0.6f, r * 0.45f);
+}
+
+/* ------------------------------------------------------------------------------ the display --- */
+void vfdGlass(juce::Graphics &g, juce::Rectangle<float> r)
+{
+    auto o = r.expanded(5.0f);
+    g.setColour(Colour(0x26ffffff)); g.fillRoundedRectangle(o.translated(0, 1.2f), 5.0f);
+    g.setColour(Colour(0xff000000)); g.fillRoundedRectangle(o, 5.0f);
+    juce::ColourGradient gl(Colour(0xff030706), r.getX(), r.getY(), Colour(0xff081010), r.getRight(), r.getBottom(), false);
+    g.setGradientFill(gl); g.fillRoundedRectangle(r, 3.0f);
+    /* the VFD's grid, barely there */
+    g.setColour(Colour(0x0a6fffe0));
+    for (float x = r.getX() + 2; x < r.getRight(); x += 3.0f) g.drawVerticalLine((int)x, r.getY() + 2, r.getBottom() - 2);
+}
+void vfdReflection(juce::Graphics &g, juce::Rectangle<float> r)
+{
+    juce::Graphics::ScopedSaveState ss(g);
+    juce::Path clip; clip.addRoundedRectangle(r, 3.0f);
+    g.reduceClipRegion(clip);
+    juce::Path refl;
+    refl.startNewSubPath(r.getX(), r.getY());
+    refl.lineTo(r.getX() + r.getWidth() * 0.55f, r.getY());
+    refl.lineTo(r.getX() + r.getWidth() * 0.33f, r.getBottom());
+    refl.lineTo(r.getX(), r.getBottom());
+    refl.closeSubPath();
+    juce::ColourGradient rg(Colour(0x12ffffff), r.getX(), r.getY(), Colour(0x02ffffff), r.getX() + r.getWidth() * 0.5f, r.getBottom(), false);
+    g.setGradientFill(rg); g.fillPath(refl);
+    g.setColour(Colour(0x1effffff)); g.drawHorizontalLine((int)r.getY() + 1, r.getX() + 4, r.getRight() - 4);
+}
+
+void glowText(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r, Colour c, juce::Justification j, float glow)
+{
+    if (glow > 0.0f) {
+        g.setColour(c.withAlpha(0.09f * glow));
+        for (auto o : { juce::Point<float>(-1.4f, 0), { 1.4f, 0 }, { 0, -1.4f }, { 0, 1.4f }, { -1.0f, -1.0f }, { 1.0f, 1.0f }, { -1.0f, 1.0f }, { 1.0f, -1.0f } })
+            g.drawText(t, r.translated(o.x, o.y), j, false);
+    }
+    g.setColour(c);
+    g.drawText(t, r, j, false);
+}
+
+/* --------------------------------------------------------------------------------- the dust --- */
+/* dust on the leather, under the controls: single specks (fewer in the open, more toward the bottom, the corners and
+ * along the seams' edges), now and then a lint fibre. No haze: leather shows use as shine (see leather's wear), not
+ * as smears */
+Image dust(int w, int h, float scale, juce::uint32 seed)
+{
+    Image img(Image::ARGB, (int)((float)w * scale), (int)((float)h * scale), true);
+    juce::Graphics g(img);
+    g.addTransform(juce::AffineTransform::scale(scale));
+    Rng r(seed);
+    const float W = (float)w, H = (float)h;
+    int n = (int)(W * H / 900.0f);
+    for (int i = 0; i < n; i++) {
+        float x = r.next() * W, y = r.next() * H;
+        float ex = std::min(x, W - x) / (W * 0.5f), ey = y / H;
+        float keep = 0.15f + 0.45f * ey * ey + 0.4f * std::pow(1.0f - ex, 3.0f);
+        if (r.next() > keep) continue;
+        float sz = 0.14f + r.next() * r.next() * 0.6f;
+        g.setColour(Colour(0xffcfcbc2).withAlpha(0.10f + 0.28f * r.next()));
+        g.fillEllipse(x - sz, y - sz, 2 * sz * (0.8f + 0.4f * r.next()), 2 * sz);
+    }
+    for (int i = 0, m = (int)(W * H / 90000.0f); i < m; i++) {
+        float x = r.next() * W, y = H * (0.35f + 0.65f * r.next()), len = 2.5f + r.next() * 6.0f, a = r.next() * 6.28f;
+        juce::Path p;
+        p.startNewSubPath(x, y);
+        p.quadraticTo(x + std::cos(a) * len * 0.5f + r.bi() * 2.0f, y + std::sin(a) * len * 0.5f + r.bi() * 2.0f, x + std::cos(a) * len, y + std::sin(a) * len);
+        g.setColour(Colour(0xffd2cec4).withAlpha(0.10f + 0.10f * r.next()));
+        g.strokePath(p, juce::PathStrokeType(0.25f));
+    }
+    return img;
+}
+
+} // namespace ud_art

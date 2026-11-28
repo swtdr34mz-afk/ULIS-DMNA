@@ -1,0 +1,214 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (ULIS-DMNA) */
+/* ULIS-DMNA's panel, laid out as the DMNO ON's: the MIXER and TEMPO on the left, CONTROL in the middle (the VFD, its
+ * encoders A..D, the menus, the red module buttons, PLAY MODE, the arpeggiator), the synth on the right (OSC 1, OSC 2,
+ * MOD, VCF, LFO 1, ENV 1 and ENV 2 on faders). One set of controls for both modules: the red buttons choose which one
+ * they play with. All of it in black leather with red saddle stitching. Drawn at 2000 x 900, scaled to the window. */
+#pragma once
+#include "PluginProcessor.h"
+
+juce::String udValueText(int i, float v);
+
+namespace ud_ui {
+
+struct Fonts {
+    juce::Typeface::Ptr semi, bold, mono;
+    static Fonts &get();
+    static void release();
+    juce::Font label(float h) const;
+    juce::Font heading(float h) const;
+    juce::Font vfd(float h) const;
+};
+
+struct UiResources {
+    UiResources() = default;
+    ~UiResources();
+};
+
+class Panel;
+
+/* a control on the panel: the parameter it moves is found when it is used (the module the red buttons chose, and
+ * with SHIFT its second function) */
+class Control : public juce::Component
+{
+public:
+    Control(Panel &p, std::function<int()> target, juce::String label);
+    int index() const { return target(); }
+    float value() const;
+    void setValue(float v);
+    void begin();
+    void end();
+    bool changed();
+    juce::String label;
+    std::function<int()> target;
+protected:
+    bool hostMenu(const juce::MouseEvent &e);
+    bool menuClick = false;
+    Panel &panel;
+    float drawn = -100.0f;
+    int drawnIndex = -1;
+};
+
+class Knob : public Control
+{
+public:
+    Knob(Panel &p, std::function<int()> t, juce::String label, float diameter);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    void mouseDoubleClick(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    float diameter;
+    bool rotary = false;                     /* a waveform selector: steps */
+    std::function<void()> onClick;           /* (PLAY MODE: a click switches the module) */
+private:
+    float startV = 0;
+    bool dragged = false;
+};
+
+/* an endless encoder (A..D): it turns, the display says what it moves */
+class Encoder : public juce::Component
+{
+public:
+    Encoder(Panel &p, int which, float diameter);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    float diameter, angle = 0.0f;
+private:
+    Panel &panel;
+    int which;
+    float lastY = 0, acc = 0;
+    bool dragged = false;
+};
+
+class Fader : public Control
+{
+public:
+    Fader(Panel &p, std::function<int()> t, juce::String label);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    void mouseDoubleClick(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    juce::Rectangle<float> track() const;
+private:
+    float startV = 0;
+    juce::uint32 variant;
+};
+
+/* a bat toggle in its well: 2 or 3 positions, across or up-down */
+class Toggle : public Control
+{
+public:
+    Toggle(Panel &p, std::function<int()> t, int positions, bool vertical);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    int positions;
+    bool vertical;
+    std::function<int(int)> map;             /* position -> value (a toggle over part of a choice) */
+    std::function<int(int)> unmap;
+};
+
+/* a rubber button: a switch, or an action; its LED (or, the red ones, its own light) */
+class Button : public Control
+{
+public:
+    enum Style { GREY, RED, WIDE };
+    Button(Panel &p, Style s, juce::String label);
+    std::function<void()> onPress;
+    std::function<bool()> lit;
+    std::function<float()> ledLevel;
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    Style style;
+    bool hasLed = true, down = false;
+    juce::String capText;                    /* printed on the cap (1..8) */
+};
+
+class Display : public juce::Component
+{
+public:
+    explicit Display(Panel &p) : panel(p) {}
+    void paint(juce::Graphics &) override;
+private:
+    Panel &panel;
+};
+
+/* the display's menus: each page names what encoders B, C and D move */
+struct Slot {
+    enum Kind { NONE, MODULE, GLOBAL, PROGRAM, VCFTYPE } kind = NONE;
+    int id = 0;
+};
+struct Page { juce::String title; Slot b, c, d; };
+
+class Panel : public juce::Component, private juce::Timer
+{
+public:
+    explicit Panel(UdProcessor &p);
+    ~Panel() override;
+    void paint(juce::Graphics &) override;
+    void touched(int index);
+    UdProcessor &proc;
+    int sel() const { return (int)std::lround(proc.value(P_SELECT)); }
+    int mp(int p) const { return PP(sel(), p); }
+    bool shift = false;
+    int menu = 0, page[5] = { 0, 0, 0, 0, 0 };
+    std::vector<Page> pages(int menu) const;
+    int slotParam(const Slot &s) const;       /* the parameter a slot moves now (-1: none) */
+    void encoder(int which, int steps, float fine);
+    int lastTouched = -1;
+    juce::uint32 touchedAt = 0, blinkPhase = 0;
+    juce::Colour red{ 0xffff2a1e }, vfd{ 0xff5ff6d6 }, print{ 0xffe9e6df };
+    std::vector<double> taps;
+    static constexpr int W = 2000, H = 900;
+private:
+    void timerCallback() override;
+    std::vector<std::unique_ptr<juce::Component>> owned;
+    std::vector<Control *> controls;
+    std::vector<Knob *> knobs;
+    std::vector<Encoder *> encoders;
+    std::vector<Fader *> faders;
+    std::vector<Button *> buttons;
+    struct Box { juce::String title; juce::Rectangle<float> r; bool bottomTitle = false; };
+    std::vector<Box> boxes;
+    struct Text { juce::Point<float> at; juce::String s; float size; int just; };
+    std::vector<Text> texts;
+    Display display{ *this };
+    juce::Image face, tag;
+    Knob *knob(std::function<int()> t, const char *label, float x, float y, float d, const char *lo = "", const char *hi = "");
+    Fader *fader(std::function<int()> t, const char *label, float x, float y, const char *alt = "");
+    Toggle *toggle(std::function<int()> t, float x, float y, int n, bool vertical, std::vector<juce::String> names);
+    Button *button(Button::Style s, const char *label, float x, float y, float w, float h, std::function<void()> f);
+    void text(float x, float y, juce::String s, float size = 10.5f, int just = 0) { texts.push_back({ { x, y }, s, size, just }); }
+    void build();
+    void paintFace(juce::Graphics &);
+    void paintKnobBody(juce::Graphics &, Knob &);
+    std::vector<std::pair<Knob *, std::vector<juce::String>>> rotaryIcons;
+    struct KnobScale { Knob *k; juce::String lo, hi; };
+    std::vector<KnobScale> scales;
+    juce::String alts[64];
+};
+
+} // namespace ud_ui
+
+class UdEditor : public juce::AudioProcessorEditor
+{
+public:
+    explicit UdEditor(UdProcessor &);
+    ~UdEditor() override;
+    void resized() override;
+    void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff070606)); }
+    ud_ui::Panel &getPanel() { return panel; }
+private:
+    UdProcessor &proc;
+    juce::SharedResourcePointer<ud_ui::UiResources> resources;
+    ud_ui::Panel panel;
+    bool ready = false;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(UdEditor)
+};

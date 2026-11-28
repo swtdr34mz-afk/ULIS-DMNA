@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (ULIS-DMNA) */
+/* ULIS-DMNA as a plugin (VST3, AU on the Mac, LV2 and VST3 on Linux) and a standalone app: the engine (dsp/ulis.h),
+ * its parameters for the host (automation, MIDI learn through the host, saved with the project), the factory sounds
+ * as the host's programs, MIDI in, an audio input for the EXT knob (a side chain), the user's own presets. */
+#pragma once
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <atomic>
+#include "ulis.h"
+#include "presets.h"
+
+class UdProcessor : public juce::AudioProcessor
+{
+public:
+    UdProcessor();
+    ~UdProcessor() override;
+
+    void prepareToPlay(double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported(const BusesLayout &layouts) const override;
+    void processBlock(juce::AudioBuffer<float> &, juce::MidiBuffer &) override;
+
+    juce::AudioProcessorEditor *createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return "ULIS-DMNA"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 12.0; }
+
+    int getNumPrograms() override { return UD_NPRESETS + (int)userPresets.size(); }
+    int getCurrentProgram() override { return program; }
+    void setCurrentProgram(int index) override;
+    const juce::String getProgramName(int index) override;
+    void changeProgramName(int, const juce::String &) override {}
+
+    void getStateInformation(juce::MemoryBlock &destData) override;
+    void setStateInformation(const void *data, int sizeInBytes) override;
+
+    /* the user's own sounds (SAVE): files in Documents/ULIS-DMNA/Presets, after the factory ones */
+    struct UserPreset { juce::String name; std::vector<float> v; };
+    std::vector<UserPreset> userPresets;
+    static juce::File presetFolder();
+    void loadUserPresets();
+    int savePreset(const juce::String &name);
+    /* SHIFT + the module buttons: copy the edited module to the other one, or swap the two */
+    void copyModule(int from);
+    void swapModules();
+
+    juce::AudioProcessorValueTreeState apvts;
+    static juce::String paramId(int i) { return "p" + juce::String(i); }
+    juce::RangedAudioParameter *param(int i) const { return params[(size_t)i]; }
+    float value(int i) const { auto *p = params[(size_t)i]; return p->convertFrom0to1(p->getValue()); }
+    void setValue(int i, float v);
+
+    std::atomic<int> panicRequest{0};
+    std::atomic<float> uiScale{0.62f};        /* the window's size (the panel's scale), saved with the project */
+    static float lastScale();
+    static void rememberScale(float s);
+    juce::MidiKeyboardState keyboardState;
+
+    /* for the panel (written each block) */
+    std::atomic<int> voiceNote[2][4];
+    std::atomic<float> env1[2], env2[2], lfo1[2], lfo2[2], meter[2];
+    std::atomic<float> tempo{120.0f};
+    std::atomic<int> midiActivity{0};
+
+private:
+    ud_t *engine = nullptr;
+    std::vector<juce::RangedAudioParameter *> params;
+    std::vector<std::atomic<float> *> raw;
+    float sent[UD_NPARAM];
+    int program = 0;
+    juce::CriticalSection stateLock;
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    void handleMidi(const juce::MidiMessage &m);
+    void sendParams(bool all);
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(UdProcessor)
+};

@@ -1,0 +1,14 @@
+# ULIS-DMNA – changes
+
+The newest first. To release a new version: raise the number in VERSION and put its notes here under
+"## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
+downloads are built into it, and the website and the Discord post follow.
+
+## 0.1.0
+- First version: two four-voice modules (ULIS 1, ULIS 2) after the UDO DMNO, BINAURAL (two super voices per module, each a full left and right synth), eight play modes: SINGLE, DUAL, SPLIT, ONE-TWO, ROTATE, RANDOM, CHAOS (with the Rndmzr odds), CASCADE.
+- Oscillators: SINE, SAW, SQUARE, PULSE, TRI, NOISE and single-cycle waves (VOX, ORGAN, BELL, GLASS, REED, DIGI), drones on OSC 2, DETUNE with six sister oscillators spread across the stereo field, WAVE/PWM, PITCH MOD and CROSS modulation, DDS SYNC both ways.
+- The dual-core filter: STEREO, PARALLEL or SERIES with the DMNO's filter types (4PLP to the 4-pole phase shifter and their pairs), resonance type 1 (keeps the lows) or 2 (vintage), DELTA-CUTOFF, KEYTRACK, ENV 1 / LFO 1 / OSC 2 modulation, O.DRIVE in the mixer.
+- LFO 1 up to audio rate (HF, HF TRK, into OSC 1 or 2), LFO 2 from the mod wheel or aftertouch, ENV 1 (with HOLD and LOOP), ENV 2, ENV 3, a seven-slot matrix, an arpeggiator per module, DRIVER, CHORUS and EQ per module, DELAY and REVERB.
+- The panel laid out like the DMNO ON, in black pebbled leather with red stitching, a lamp reflected in its grain, polished where hands rest; one set of controls for both modules (the red buttons choose), the VFD with encoders A–D for everything the panel hides.
+- 43 factory performances: pads, keys, basses, leads, brass, arps, bells, drums and the play modes.
+- VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux.

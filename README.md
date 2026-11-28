@@ -47,6 +47,8 @@ Ein Bedienfeld für beide Module, wie am DMNO ON:
   Parameter (MIDI Learn, Automation …). **CC 74** verschiebt den Cutoff beider Module um die Knopfstellung herum.
 - **TAP** gibt das Tempo vor (für Arpeggiator und Delay, wenn die DAW nicht spielt).
 
+**Section zoom:** click a section's name (MIXER or CONTROL) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its name again brings the whole panel back.
+
 ## Building
 
     cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release

@@ -140,14 +140,6 @@ private:
     Panel &panel;
 };
 
-class Grime : public juce::Component
-{
-public:
-    Grime() { setInterceptsMouseClicks(false, false); }
-    void paint(juce::Graphics &) override;
-    juce::Image img;
-};
-
 /* the display's menus: each page names what encoders B, C and D move */
 struct Slot {
     enum Kind { NONE, MODULE, GLOBAL, PROGRAM, VCFTYPE } kind = NONE;
@@ -188,7 +180,6 @@ private:
     struct Text { juce::Point<float> at; juce::String s; float size; int just; };
     std::vector<Text> texts;
     Display display{ *this };
-    Grime grime;
     juce::Image face, tag;
     Knob *knob(std::function<int()> t, const char *label, float x, float y, float d, const char *lo = "", const char *hi = "");
     Fader *fader(std::function<int()> t, const char *label, float x, float y, const char *alt = "");

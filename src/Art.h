@@ -5,17 +5,19 @@
  * vacuum fluorescent display's glass. The light comes from the top left. */
 #pragma once
 #include <juce_graphics/juce_graphics.h>
+#include <vector>
 
 namespace ud_art {
 
 constexpr float SCALE = 2.0f;            /* the images' pixels per panel unit */
 
-juce::Image leather(int w, int h, juce::uint32 seed);          /* black pebbled leather, lit from the top left */
+juce::Image leather(int w, int h, juce::uint32 seed,           /* black pebbled leather: the room's light, a lamp's */
+                    const std::vector<juce::Rectangle<float>> &wear);   /* reflection, polished where hands rest */
+juce::Image dust(int w, int h, float scale, juce::uint32 seed);  /* dust and lint on the leather (under the controls) */
 void seam(juce::Graphics &g, const juce::Path &p, juce::uint32 seed);   /* a stitched seam along a path: groove, thread */
 void releaseCaches();                    /* (the last editor closed) */
 juce::Image knob(float diameter, juce::uint32 variant);          /* a black knurled knob, its top without the pointer */
 juce::Image faderCap(juce::uint32 variant);                      /* 36 x 26 */
-juce::Image grime(int w, int h, float scale, juce::uint32 seed); /* dust, smudges, scuffs: laid over the panel */
 void faderSlot(juce::Graphics &g, juce::Rectangle<float> r);     /* the slot a fader runs in */
 void toggleWell(juce::Graphics &g, juce::Rectangle<float> r);    /* the pill-shaped well of a toggle */
 void toggleLever(juce::Graphics &g, juce::Point<float> c, juce::Point<float> tilt, float size);

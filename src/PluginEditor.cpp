@@ -332,11 +332,6 @@ void Display::paint(juce::Graphics &g)
     ud_art::vfdReflection(g, r.reduced(6.0f));
 }
 
-void Grime::paint(juce::Graphics &g)
-{
-    if (!img.isValid()) img = ud_art::grime(getWidth(), getHeight(), 2.0f, 0xD0A1u);
-    g.drawImage(img, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
-}
 
 /* ------------------------------------------------------------------------------------ menus --- */
 static Slot M(int p) { Slot s; s.kind = Slot::MODULE; s.id = p; return s; }
@@ -682,8 +677,6 @@ void Panel::build()
     text(1500, 860, "PITCH / VCF", 12.0f, 1);
     text(1860, 860, "VCA", 12.0f, 1);
 
-    addAndMakeVisible(grime);
-    grime.setBounds(0, 0, W, H);
 }
 
 /* --------------------------------------------------------------------------- the panel's face --- */
@@ -717,7 +710,13 @@ void Panel::paintKnobBody(juce::Graphics &g, Knob &k)
 void Panel::paintFace(juce::Graphics &g)
 {
     auto &F = Fonts::get();
-    if (leatherImg == nullptr) leatherImg = new juce::Image(ud_art::leather(W, H, 0x1EA7u));
+    if (leatherImg == nullptr) {
+        /* where hands rest: the front edge, under the faders, around TAP, PLAY MODE, the menu buttons, CUTOFF */
+        std::vector<juce::Rectangle<float>> wear = {
+            { 1100, 846, 860, 30 }, { 60, 858, 900, 26 }, { 60, 712, 90, 70 }, { 488, 712, 64, 64 }, { 400, 400, 560, 50 },
+            { 1612, 128, 76, 76 }, { 1380, 800, 200, 40 }, { 1760, 800, 200, 40 }, { 140, 120, 76, 76 } };
+        leatherImg = new juce::Image(ud_art::leather(W, H, 0x1EA7u, wear));
+    }
     g.drawImage(*leatherImg, juce::Rectangle<float>(0, 0, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
     /* the edge: the hide wrapped over the case, a shadow toward the rim */
     for (int i = 0; i < 18; i++) {
@@ -782,6 +781,7 @@ void Panel::paintFace(juce::Graphics &g)
     g.setColour(Colour(0x16ffffff)); g.drawLine(48, 229.2f, 308, 229.2f, 0.7f); g.drawLine(179.2f, 240, 179.2f, 626, 0.7f);
     g.setColour(Colour(0xa0000000)); g.drawLine(360, 622, 1032, 622, 1.2f);
     g.setColour(Colour(0x16ffffff)); g.drawLine(360, 623.2f, 1032, 623.2f, 0.7f);
+    g.drawImage(ud_art::dust(W, H, 2.0f, 0xD0A1u), juce::Rectangle<float>(0, 0, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
     /* the fader slots and their scales */
     for (auto *f : faders) {
         auto t = f->track().translated((float)f->getX(), (float)f->getY());
@@ -806,7 +806,8 @@ void Panel::paintFace(juce::Graphics &g)
         int n = rotary ? (int)ud_param_max(k->index()) : 10;
         if (k->label == "PLAY MODE" || rotary) continue;
         for (int i = 0; i <= n; i++) {
-            float a = -0.75f * PI + 1.5f * PI * (float)i / (float)std::max(1, n);
+            juce::uint32 th = hashOf(k->label, k->getX() + i * 17, k->getY());
+            float a = -0.75f * PI + 1.5f * PI * (float)i / (float)std::max(1, n) + ((float)(th & 255) / 255.0f - 0.5f) * 0.012f;
             bool major = rotary || i == 0 || i == 5 || i == 10;
             float r0 = R + (major ? 0.0f : 1.5f), r1 = R + (major ? 5.0f : 4.0f);
             g.setColour(C_PRINT.withAlpha(major ? 0.85f : 0.5f));
@@ -859,9 +860,13 @@ void Panel::paintFace(juce::Graphics &g)
         auto just = t.just == 1 ? juce::Justification::centred : t.just == 2 ? juce::Justification::centredRight : juce::Justification::centredLeft;
         juce::Rectangle<float> r = t.just == 1 ? juce::Rectangle<float>(t.at.x - 80, t.at.y - 8, 160, 16)
                                  : t.just == 2 ? juce::Rectangle<float>(t.at.x - 160, t.at.y - 8, 160, 16) : juce::Rectangle<float>(t.at.x, t.at.y - 8, 160, 16);
-        g.setColour(Colour(0x70000000)); g.drawText(t.s, r.translated(0.4f, 0.9f), just);
         juce::uint32 h = hashOf(t.s, (int)t.at.x, (int)t.at.y);
-        g.setColour(C_PRINT.withAlpha(0.82f + 0.18f * (float)((h >> 9) & 255) / 255.0f));
+        auto hj = [h](int sh) { return ((float)((h >> sh) & 255) / 255.0f) * 2.0f - 1.0f; };
+        /* the print: each label a hair off its place and its angle, its ink a little thinner or fuller */
+        juce::Graphics::ScopedSaveState ss(g);
+        g.addTransform(juce::AffineTransform::rotation(hj(3) * 0.0025f, r.getCentreX(), r.getCentreY()).translated(hj(11) * 0.35f, hj(19) * 0.3f));
+        g.setColour(Colour(0x70000000)); g.drawText(t.s, r.translated(0.4f, 0.9f), just);
+        g.setColour(C_PRINT.withAlpha(0.8f + 0.18f * (float)((h >> 9) & 255) / 255.0f));
         g.drawText(t.s, r, just);
     }
 }

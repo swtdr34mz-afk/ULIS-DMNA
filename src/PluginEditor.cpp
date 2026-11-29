@@ -194,12 +194,15 @@ void Toggle::paint(juce::Graphics &g)
     int v = (int)std::lround(value());
     int pos = unmap ? unmap(v) : v;
     pos = juce::jlimit(0, positions - 1, pos);
-    juce::Rectangle<float> well = vertical ? b.withSizeKeepingCentre(18.0f, b.getHeight() - 4.0f) : b.withSizeKeepingCentre(b.getWidth() - 4.0f, 18.0f);
-    ud_art::toggleWell(g, well);
+    /* a real miniature toggle: its chrome nut screwed into the leather, the bat lever thrown to its position */
+    const auto variant = (juce::uint32)(getX() * 73856093) ^ (juce::uint32)(getY() * 19349663);
+    const float len = vertical ? b.getHeight() * 0.4f : b.getWidth() * 0.34f;
+    const auto c = b.getCentre();
+    ud_art::toggleMount(g, c, juce::jmin(9.5f, (vertical ? b.getWidth() : b.getHeight()) * 0.36f), variant);
     float t = positions == 1 ? 0.0f : (float)pos / (float)(positions - 1) * 2.0f - 1.0f;   /* -1 .. 1 */
-    juce::Point<float> tilt = vertical ? juce::Point<float>(0.05f, t * 0.95f) : juce::Point<float>(t * 0.95f, -0.12f);
-    if (positions == 3 && pos == 1) tilt = { 0.08f, -0.18f };                                  /* (upright: its tip over the nut) */
-    ud_art::toggleLever(g, b.getCentre(), tilt, vertical ? well.getHeight() * 0.42f : well.getWidth() * 0.42f);
+    juce::Point<float> tilt = vertical ? juce::Point<float>(0.04f, t * 0.95f) : juce::Point<float>(t * 0.95f, -0.1f);
+    if (positions == 3 && pos == 1) tilt = { 0.05f, -0.14f };                                  /* (upright: its tip over the nut) */
+    ud_art::toggleBat(g, c, tilt, len, variant);
 }
 void Toggle::mouseDown(const juce::MouseEvent &e)
 {

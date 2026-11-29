@@ -6,6 +6,7 @@ downloads are built into it, and the website and the Discord post follow.
 
 ## 0.2.1
 - Easier to read: all the panel's print is larger - the toggle switches' names, the knobs' and faders' scales and the small legends by about a third, the rest a little. (Thanks for the tip on YouTube!)
+- The toggle switches look real now: a chrome hex nut and washer screwed into the leather, the threaded bushing, a polished bat lever with a ball tip that catches the lamp and throws a soft shadow - each one a little different.
 
 ## 0.2.0
 - New: section zoom. Click a section's name (MIXER or CONTROL; a small magnifier shows under the mouse) and that section fills the window, sharp and fully playable - handy on small screens and laptops. The X, ESC, a click beside it or on its name again brings back the whole panel. (The MPC version stays as it is.)

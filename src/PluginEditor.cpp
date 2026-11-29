@@ -183,6 +183,10 @@ void Fader::mouseDoubleClick(const juce::MouseEvent &e)
 void Fader::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) { begin(); setValue(value() + w.deltaY * 0.05f); end(); }
 
 /* ----------------------------------------------------------------------------------- toggle --- */
+/* the print's size: the panel's small legends up by a third, the larger ones a little (the panel is mostly shown at
+ * well under its own size, where the old 7 to 10 point print was a few pixels high) */
+static float printSize(float s) { return s < 12.0f ? juce::jmin(13.0f, s * 1.32f) : s * 1.1f; }
+
 Toggle::Toggle(Panel &p, std::function<int()> t, int n, bool v) : Control(p, std::move(t), {}), positions(n), vertical(v) {}
 void Toggle::paint(juce::Graphics &g)
 {
@@ -190,12 +194,15 @@ void Toggle::paint(juce::Graphics &g)
     int v = (int)std::lround(value());
     int pos = unmap ? unmap(v) : v;
     pos = juce::jlimit(0, positions - 1, pos);
-    juce::Rectangle<float> well = vertical ? b.withSizeKeepingCentre(18.0f, b.getHeight() - 4.0f) : b.withSizeKeepingCentre(b.getWidth() - 4.0f, 18.0f);
-    ud_art::toggleWell(g, well);
+    /* a real miniature toggle: its chrome nut screwed into the leather, the bat lever thrown to its position */
+    const auto variant = (juce::uint32)(getX() * 73856093) ^ (juce::uint32)(getY() * 19349663);
+    const float len = vertical ? b.getHeight() * 0.4f : b.getWidth() * 0.34f;
+    const auto c = b.getCentre();
+    ud_art::toggleMount(g, c, juce::jmin(9.5f, (vertical ? b.getWidth() : b.getHeight()) * 0.36f), variant);
     float t = positions == 1 ? 0.0f : (float)pos / (float)(positions - 1) * 2.0f - 1.0f;   /* -1 .. 1 */
-    juce::Point<float> tilt = vertical ? juce::Point<float>(0.05f, t * 0.95f) : juce::Point<float>(t * 0.95f, -0.12f);
-    if (positions == 3 && pos == 1) tilt = { 0.08f, -0.18f };                                  /* (upright: its tip over the nut) */
-    ud_art::toggleLever(g, b.getCentre(), tilt, vertical ? well.getHeight() * 0.42f : well.getWidth() * 0.42f);
+    juce::Point<float> tilt = vertical ? juce::Point<float>(0.04f, t * 0.95f) : juce::Point<float>(t * 0.95f, -0.1f);
+    if (positions == 3 && pos == 1) tilt = { 0.05f, -0.14f };                                  /* (upright: its tip over the nut) */
+    ud_art::toggleBat(g, c, tilt, len, variant);
 }
 void Toggle::mouseDown(const juce::MouseEvent &e)
 {
@@ -457,8 +464,8 @@ Toggle *Panel::toggle(std::function<int()> t, float x, float y, int n, bool vert
     if (vertical) tg->setBounds((int)x - 14, (int)y - 30, 28, 60);
     else tg->setBounds((int)x - 36, (int)y - 13, 72, 26);
     for (int i = 0; i < (int)names.size(); i++) {
-        if (vertical) text(x + 22.0f, y - 22.0f + 22.0f * (float)i, names[(size_t)i], 9.5f, 0);
-        else text(x - 30.0f + 60.0f * (float)i / (float)std::max(1, n - 1), y - 24.0f, names[(size_t)i], 9.5f, 1);
+        if (vertical) text(x + 21.0f, y - 22.0f + 22.0f * (float)i, names[(size_t)i], 9.5f, 0);
+        else text(x - 34.0f + 68.0f * (float)i / (float)std::max(1, n - 1), y - 25.0f, names[(size_t)i], 9.5f, 1);
     }
     return tg;
 }
@@ -704,7 +711,7 @@ static void waveIcon(juce::Graphics &g, const juce::String &kind, juce::Rectangl
     else { p.startNewSubPath(x0, ym); for (int i = 1; i <= 10; i++) p.lineTo(x0 + w * (float)i / 10.0f, ym + (float)(((i * 7919) % 9) - 4) * r.getHeight() * 0.11f); }
     g.setColour(c);
     g.strokePath(p, juce::PathStrokeType(1.1f, juce::PathStrokeType::mitered, juce::PathStrokeType::square));
-    if (kind.endsWith("*")) { g.setFont(Fonts::get().label(7.0f)); g.drawText("KB OFF", juce::Rectangle<float>(r.getX() - 6, r.getBottom() + 1, w + 12, 8), juce::Justification::centred); }
+    if (kind.endsWith("*")) { g.setFont(Fonts::get().label(printSize(7.0f))); g.drawText("KB OFF", juce::Rectangle<float>(r.getX() - 10, r.getBottom() + 1, w + 20, 11), juce::Justification::centred); }
 }
 
 void Panel::paintKnobBody(juce::Graphics &g, Knob &k)
@@ -802,10 +809,10 @@ void Panel::paintFace(juce::Graphics &g)
             g.drawLine(t.getX() - (major ? 14.0f : 11.0f), y, t.getX() - 6.0f, y, major ? 1.1f : 0.8f);
             g.drawLine(t.getRight() + 6.0f, y, t.getRight() + (major ? 14.0f : 11.0f), y, major ? 1.1f : 0.8f);
         }
-        g.setFont(F.label(8.5f));
+        g.setFont(F.label(printSize(8.5f)));
         g.setColour(C_DIM);
-        g.drawText("10", juce::Rectangle<float>(t.getX() - 30, t.getY() - 6, 14, 12), juce::Justification::right);
-        g.drawText("0", juce::Rectangle<float>(t.getX() - 30, t.getBottom() - 6, 14, 12), juce::Justification::right);
+        g.drawText("10", juce::Rectangle<float>(t.getX() - 34, t.getY() - 7.5f, 18, 15), juce::Justification::right);
+        g.drawText("0", juce::Rectangle<float>(t.getX() - 34, t.getBottom() - 7.5f, 18, 15), juce::Justification::right);
     }
     /* the knobs' scales: an arc of ticks, the ends named */
     for (auto *k : knobs) {
@@ -826,11 +833,11 @@ void Panel::paintFace(juce::Graphics &g)
     for (auto &s : scales) {
         auto b = s.k->getBounds().toFloat();
         float cx = b.getCentreX(), cy = b.getCentreY() - 2.0f, R = s.k->diameter * 0.5f + 12.0f;
-        g.setFont(F.label(9.5f));
+        g.setFont(F.label(printSize(9.5f)));
         g.setColour(C_DIM);
         float a0 = -0.75f * PI, a1 = 0.75f * PI;
-        g.drawText(s.lo, juce::Rectangle<float>(cx + std::sin(a0) * R - 10, cy - std::cos(a0) * R + 2, 20, 11), juce::Justification::centred);
-        g.drawText(s.hi, juce::Rectangle<float>(cx + std::sin(a1) * R - 10, cy - std::cos(a1) * R + 2, 20, 11), juce::Justification::centred);
+        g.drawText(s.lo, juce::Rectangle<float>(cx + std::sin(a0) * R - 13, cy - std::cos(a0) * R + 2, 26, 15), juce::Justification::centred);
+        g.drawText(s.hi, juce::Rectangle<float>(cx + std::sin(a1) * R - 13, cy - std::cos(a1) * R + 2, 26, 15), juce::Justification::centred);
     }
     /* the waveform selectors' positions */
     for (auto &ri : rotaryIcons) {
@@ -845,13 +852,13 @@ void Panel::paintFace(juce::Graphics &g)
             if (s.startsWith("~")) waveIcon(g, s, juce::Rectangle<float>(x - 7, y - 4, 14, 8), C_PRINT.withAlpha(0.9f));
             else if (s.length() <= 1) {
                 g.setColour(C_PRINT.withAlpha(0.85f));
-                g.drawEllipse(x - 6, y - 6, 12, 12, 0.9f);
-                g.setFont(F.label(8.5f));
-                g.drawText(s, juce::Rectangle<float>(x - 6, y - 6, 12, 12), juce::Justification::centred);
+                g.drawEllipse(x - 7, y - 7, 14, 14, 0.9f);
+                g.setFont(F.label(printSize(8.5f)));
+                g.drawText(s, juce::Rectangle<float>(x - 7, y - 7.5f, 14, 15), juce::Justification::centred);
             } else {
-                g.setFont(F.label(8.5f));
+                g.setFont(F.label(printSize(8.5f)));
                 g.setColour(C_PRINT.withAlpha(0.85f));
-                g.drawText(s, juce::Rectangle<float>(x - 22, y - 6, 44, 12), juce::Justification::centred);
+                g.drawText(s, juce::Rectangle<float>(x - 28, y - 7.5f, 56, 15), juce::Justification::centred);
             }
         }
     }
@@ -865,10 +872,12 @@ void Panel::paintFace(juce::Graphics &g)
     /* the printed labels: a white paint, a little worn */
     for (auto &t : texts) {
         if (t.s.isEmpty()) continue;
-        g.setFont(t.size >= 12.0f ? F.heading(t.size) : F.label(t.size));
+        /* (printed larger than set: readable at the window's usual size; the small print most of all) */
+        const float sz = printSize(t.size);
+        g.setFont(t.size >= 12.0f ? F.heading(sz) : F.label(sz));
         auto just = t.just == 1 ? juce::Justification::centred : t.just == 2 ? juce::Justification::centredRight : juce::Justification::centredLeft;
-        juce::Rectangle<float> r = t.just == 1 ? juce::Rectangle<float>(t.at.x - 80, t.at.y - 8, 160, 16)
-                                 : t.just == 2 ? juce::Rectangle<float>(t.at.x - 160, t.at.y - 8, 160, 16) : juce::Rectangle<float>(t.at.x, t.at.y - 8, 160, 16);
+        juce::Rectangle<float> r = t.just == 1 ? juce::Rectangle<float>(t.at.x - 80, t.at.y - 10, 160, 20)
+                                 : t.just == 2 ? juce::Rectangle<float>(t.at.x - 160, t.at.y - 10, 160, 20) : juce::Rectangle<float>(t.at.x, t.at.y - 10, 160, 20);
         juce::uint32 h = hashOf(t.s, (int)t.at.x, (int)t.at.y);
         auto hj = [h](int sh) { return ((float)((h >> sh) & 255) / 255.0f) * 2.0f - 1.0f; };
         /* the print: each label a hair off its place and its angle, its ink a little thinner or fuller */

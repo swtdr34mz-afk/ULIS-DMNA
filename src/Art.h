@@ -21,6 +21,10 @@ juce::Image faderCap(juce::uint32 variant);                      /* 36 x 26 */
 void faderSlot(juce::Graphics &g, juce::Rectangle<float> r);     /* the slot a fader runs in */
 void toggleWell(juce::Graphics &g, juce::Rectangle<float> r);    /* the pill-shaped well of a toggle */
 void toggleLever(juce::Graphics &g, juce::Point<float> c, juce::Point<float> tilt, float size);
+/* a real miniature toggle seen from above: its chrome hex nut and washer screwed into the leather, the threaded
+ * bushing, the bat lever thrown toward tilt (a polished, tapering chrome rod, its ball tip nearer the eye), each its own */
+void toggleMount(juce::Graphics &g, juce::Point<float> c, float nut, juce::uint32 variant);
+void toggleBat(juce::Graphics &g, juce::Point<float> c, juce::Point<float> tilt, float length, juce::uint32 variant);
 void rubberButton(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour body, bool down, juce::uint32 variant);
 void led(juce::Graphics &g, juce::Point<float> c, float r, juce::Colour col, float on);
 void vfdGlass(juce::Graphics &g, juce::Rectangle<float> r);      /* the display's black glass, its recess */

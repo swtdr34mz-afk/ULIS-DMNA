@@ -4,6 +4,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.2
+- PREV and NEXT buttons under the display: step through the presets one by one.
+- All presets in one list: right-click the display (or click the preset's name at its top right) and pick any preset, sorted by bank A-H with its kind (PAD, BASS, LEAD ...); your own presets below them.
+
 ## 0.2.1
 - Easier to read: all the panel's print is larger - the toggle switches' names, the knobs' and faders' scales and the small legends by about a third, the rest a little. (Thanks for the tip on YouTube!)
 - The toggle switches look real now: a chrome hex nut and washer screwed into the leather, the threaded bushing, a polished bat lever with a ball tip that catches the lamp and throws a soft shadow - each one a little different.

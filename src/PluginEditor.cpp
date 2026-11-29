@@ -427,6 +427,60 @@ void Panel::encoder(int which, int steps, float fine)
     touched(i);
 }
 
+/* ------------------------------------------------------------------------------- the presets --- */
+void Panel::stepPreset(int d)
+{
+    int n = proc.getNumPrograms();
+    if (n <= 0) return;
+    proc.setCurrentProgram(((proc.getCurrentProgram() + d) % n + n) % n);
+    lastTouched = -1;
+    display.repaint();
+    repaint();
+}
+
+/* all the presets at once: the factory ones by bank (8 each, as the buttons 1..8 and SHIFT pick them), each with
+ * its kind; the user's own after them; the one playing ticked */
+void Panel::presetMenu()
+{
+    juce::PopupMenu m;
+    int cur = proc.getCurrentProgram();
+    m.addSectionHeader("PRESETS");
+    for (int b = 0; b * 8 < UD_NPRESETS; b++) {
+        juce::PopupMenu sub;
+        for (int i = b * 8; i < std::min(UD_NPRESETS, b * 8 + 8); i++)
+            sub.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 3) + "  " + UD_PRESETS[i].name + "   (" + UD_PRESETS[i].category + ")", true, i == cur);
+        bool here = cur >= b * 8 && cur < b * 8 + 8;
+        m.addSubMenu("BANK " + juce::String::charToString((juce::juce_wchar)('A' + b)) + "   " + juce::String(b * 8 + 1).paddedLeft('0', 3) + "-" +
+                     juce::String(std::min(UD_NPRESETS, b * 8 + 8)).paddedLeft('0', 3), sub, true, juce::Image(), here);
+    }
+    if (!proc.userPresets.empty()) {
+        m.addSeparator();
+        m.addSectionHeader("USER");
+        for (size_t i = 0; i < proc.userPresets.size(); i++) {
+            int idx = UD_NPRESETS + (int)i;
+            m.addItem(idx + 1, juce::String(idx + 1).paddedLeft('0', 3) + "  " + proc.userPresets[i].name, true, idx == cur);
+        }
+    }
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&display).withMinimumWidth(260),
+                    [this](int r) {
+                        if (r <= 0) return;
+                        proc.setCurrentProgram(r - 1);
+                        lastTouched = -1;
+                        display.repaint();
+                        repaint();
+                    });
+}
+
+static juce::Rectangle<int> nameArea(const juce::Component &c) { return { c.getWidth() - 270, 10, 260, 40 }; }
+void Display::mouseDown(const juce::MouseEvent &e)
+{
+    if (e.mods.isPopupMenu() || nameArea(*this).contains(e.getPosition())) panel.presetMenu();
+}
+void Display::mouseMove(const juce::MouseEvent &e)
+{
+    setMouseCursor(nameArea(*this).contains(e.getPosition()) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
 /* ------------------------------------------------------------------------------------ panel --- */
 Panel::Panel(UdProcessor &p) : proc(p)
 {
@@ -535,10 +589,15 @@ void Panel::build()
     for (int i = 0; i < 4; i++) {
         auto *e = new Encoder(*this, i, 46);
         owned.emplace_back(e); addAndMakeVisible(e); encoders.push_back(e);
-        float x = 450.0f + 160.0f * (float)i;
+        float x = 432.0f + 136.0f * (float)i;
         e->setBounds((int)x - 33, 312 - 33, 66, 66);
         text(x - 40, 296, enc[i], 10.0f, 0);
     }
+    /* PREV / NEXT: under the preset's name, beside the encoders */
+    button(Button::GREY, "PREV", 924, 316, 58, 50, [this] { stepPreset(-1); })->hasLed = false;
+    button(Button::GREY, "NEXT", 990, 316, 58, 50, [this] { stepPreset(1); })->hasLed = false;
+    text(924, 284, "PREV", 11.0f, 1);
+    text(990, 284, "NEXT", 11.0f, 1);
     const char *menus[5] = { "PERF/PATCH", "VOICE/VCF", "MOD", "ARP/SEQ", "FX/EQ" };
     for (int i = 0; i < 5; i++) {
         float x = 420.0f + 108.0f * (float)i;

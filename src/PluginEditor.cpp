@@ -4,6 +4,7 @@
 #include "BinaryData.h"
 #include "Art.h"
 #include <cmath>
+#include <mutex>
 
 using namespace ud_ui;
 using juce::Colour;
@@ -11,7 +12,18 @@ using juce::Colour;
 namespace {
 constexpr float PI = 3.14159265f;
 const Colour C_PRINT(0xffe9e6df), C_DIM(0xffa9a59d);
-juce::Image *leatherImg = nullptr;           /* (the hide: drawn once, kept until the last editor closes) */
+juce::Image *leatherImg = nullptr;           /* (the hide: drawn once, kept while the plugin is loaded) */
+juce::Image *faceImg = nullptr;              /* (the panel's face, the same in every window) */
+std::mutex leatherLock;
+std::thread *warmThread = nullptr;           /* (the background thread drawing the hide, while it runs) */
+juce::Image makeLeather(const std::atomic<bool> *stop)
+{
+    /* where hands rest: the front edge, under the faders, around TAP, PLAY MODE, the menu buttons, CUTOFF */
+    std::vector<juce::Rectangle<float>> wear = {
+        { 1100, 846, 860, 30 }, { 60, 858, 900, 26 }, { 60, 712, 90, 70 }, { 488, 712, 64, 64 }, { 400, 400, 560, 50 },
+        { 1612, 128, 76, 76 }, { 1380, 800, 200, 40 }, { 1760, 800, 200, 40 }, { 140, 120, 76, 76 } };
+    return ud_art::leather(ud_ui::Panel::W, ud_ui::Panel::H, 0x1EA7u, wear, stop);
+}
 }
 
 /* ------------------------------------------------------------------------------------ fonts --- */
@@ -27,7 +39,35 @@ Fonts &Fonts::get()
     return *fonts;
 }
 void Fonts::release() { delete fonts; fonts = nullptr; }
-UiResources::~UiResources() { Fonts::release(); ud_art::releaseCaches(); delete leatherImg; leatherImg = nullptr; }
+UiResources::UiResources()
+{
+    warm = std::thread([this] {
+        auto img = makeLeather(&stop);
+        if (img.isValid()) { std::lock_guard<std::mutex> l(leatherLock); if (leatherImg == nullptr) leatherImg = new juce::Image(img); }
+    });
+    warmThread = &warm;
+}
+UiResources::~UiResources()
+{
+    stop = true;
+    if (warm.joinable()) warm.join();
+    warmThread = nullptr;
+    Fonts::release(); ud_art::releaseCaches();
+    delete leatherImg; leatherImg = nullptr;
+    delete faceImg; faceImg = nullptr;
+}
+const juce::Image &UiResources::leather()
+{
+    if (warmThread != nullptr && warmThread->joinable()) warmThread->join();
+    std::lock_guard<std::mutex> l(leatherLock);
+    if (leatherImg == nullptr) leatherImg = new juce::Image(makeLeather(nullptr));
+    return *leatherImg;
+}
+juce::Image &UiResources::face()
+{
+    if (faceImg == nullptr) faceImg = new juce::Image();
+    return *faceImg;
+}
 juce::Font Fonts::label(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h)).withExtraKerningFactor(0.05f); }
 juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h)).withExtraKerningFactor(0.18f); }
 juce::Font Fonts::vfd(float h) const { return juce::Font(juce::FontOptions(mono).withHeight(h)).withExtraKerningFactor(0.06f); }
@@ -785,14 +825,8 @@ void Panel::paintKnobBody(juce::Graphics &g, Knob &k)
 void Panel::paintFace(juce::Graphics &g)
 {
     auto &F = Fonts::get();
-    if (leatherImg == nullptr) {
-        /* where hands rest: the front edge, under the faders, around TAP, PLAY MODE, the menu buttons, CUTOFF */
-        std::vector<juce::Rectangle<float>> wear = {
-            { 1100, 846, 860, 30 }, { 60, 858, 900, 26 }, { 60, 712, 90, 70 }, { 488, 712, 64, 64 }, { 400, 400, 560, 50 },
-            { 1612, 128, 76, 76 }, { 1380, 800, 200, 40 }, { 1760, 800, 200, 40 }, { 140, 120, 76, 76 } };
-        leatherImg = new juce::Image(ud_art::leather(W, H, 0x1EA7u, wear));
-    }
-    g.drawImage(*leatherImg, juce::Rectangle<float>(0, 0, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
+    const juce::Image &leather = UiResources::leather();
+    g.drawImage(leather, juce::Rectangle<float>(0, 0, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
     /* the edge: the hide wrapped over the case, a shadow toward the rim */
     for (int i = 0; i < 18; i++) {
         g.setColour(Colour(0x0c000000));
@@ -839,7 +873,7 @@ void Panel::paintFace(juce::Graphics &g)
             /* the leather under the title (it hides the seam there) */
             g.saveState();
             g.reduceClipRegion(lab.toNearestInt());
-            g.drawImage(*leatherImg, juce::Rectangle<float>(0, 0, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
+            g.drawImage(leather, juce::Rectangle<float>(0, 0, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
             g.restoreState();
             g.setFont(hf);
             g.setColour(Colour(0x80000000)); g.drawText(b.title, lab.translated(0.5f, 1.0f), juce::Justification::centred);
@@ -950,6 +984,7 @@ void Panel::paintFace(juce::Graphics &g)
 
 void Panel::paint(juce::Graphics &g)
 {
+    auto &face = UiResources::face();
     if (!face.isValid()) {
         face = juce::Image(juce::Image::ARGB, W * 2, H * 2, true, juce::SoftwareImageType());
         juce::Graphics fg(face);

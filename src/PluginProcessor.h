@@ -6,6 +6,7 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
+#include <memory>
 #include "ulis.h"
 #include "presets.h"
 
@@ -73,6 +74,7 @@ private:
     float sent[UD_NPARAM];
     int program = 0;
     juce::CriticalSection stateLock;
+    std::shared_ptr<void> ui;   /* (the panel's art, held while the plugin is loaded: see UiResources) */
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void handleMidi(const juce::MidiMessage &m);
     void sendParams(bool all);

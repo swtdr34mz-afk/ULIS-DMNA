@@ -107,14 +107,26 @@ static void wt_build(void)
       for (size_t i = 0; i < sizeof H / sizeof H[0]; i++) amp[ALT_BELL][H[i]] = A[i]; }
     { static const int H[] = { 1, 2, 4, 7, 11, 16, 23, 31 }; static const float A[] = { 1, 0.1f, 0.38f, 0.42f, 0.3f, 0.26f, 0.2f, 0.12f };
       for (size_t i = 0; i < sizeof H / sizeof H[0]; i++) amp[ALT_GLASS][H[i]] = A[i]; }
+    /* (the sines from one table: sin(2 pi i n / N) is entry i n mod N; VOX's phases by sin(a + b) = sin a cos b +
+       cos a sin b. The same sums as calling sin for every term, a hundred times quicker) */
+    static double sn[WT_N];
+    for (int i = 0; i < WT_N; i++) sn[i] = sin(2.0 * 3.14159265358979 * (double)i / (double)WT_N);
     for (int w = 0; w < NALT; w++)
         for (int L = 0; L < WT_LEVELS; L++) {
-            int maxh = 1024 >> L;
+            int maxh = 1024 >> L, nh = 0;
+            static int hn[1025]; static double ha[1025], hc[1025], hs[1025];
+            for (int n = 1; n <= maxh; n++)
+                if (amp[w][n] != 0.0f) {
+                    double o = w == ALT_VOX ? 0.3 * n : 0.0;
+                    hn[nh] = n; ha[nh] = amp[w][n]; hc[nh] = cos(o); hs[nh] = sin(o); nh++;
+                }
             float peak = 0.0f;
             for (int i = 0; i < WT_N; i++) {
-                double s = 0.0, ph = (double)i / (double)WT_N;
-                for (int n = 1; n <= maxh; n++)
-                    if (amp[w][n] != 0.0f) s += amp[w][n] * sin(2.0 * 3.14159265358979 * ph * n + (w == ALT_VOX ? 0.3 * n : 0.0));
+                double s = 0.0;
+                for (int k = 0; k < nh; k++) {
+                    int j = (i * hn[k]) & (WT_N - 1);
+                    s += ha[k] * (sn[j] * hc[k] + sn[(j + WT_N / 4) & (WT_N - 1)] * hs[k]);
+                }
                 WT[w][L][i] = (float)s;
                 if (fabsf((float)s) > peak) peak = fabsf((float)s);
             }

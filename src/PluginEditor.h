@@ -5,6 +5,8 @@
  * MOD, VCF, LFO 1, ENV 1 and ENV 2 on faders). One set of controls for both modules: the red buttons choose which one
  * they play with. All of it in black leather with red saddle stitching. Drawn at 2000 x 900, scaled to the window. */
 #pragma once
+#include <atomic>
+#include <thread>
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 
@@ -21,9 +23,17 @@ struct Fonts {
     juce::Font vfd(float h) const;
 };
 
+/* what all the windows share: the fonts, the hide and the panel's face. Held by the plugin as well, so they are
+ * drawn once (the hide on a background thread as soon as the plugin is loaded) and kept while it is loaded:
+ * opening the window again costs nothing */
 struct UiResources {
-    UiResources() = default;
+    UiResources();
     ~UiResources();
+    static const juce::Image &leather();     /* (waits for the background thread if it is still at work) */
+    static juce::Image &face();              /* (empty until the first window draws it) */
+private:
+    std::thread warm;
+    std::atomic<bool> stop{ false };
 };
 
 class Panel;
@@ -187,7 +197,7 @@ private:
     struct Text { juce::Point<float> at; juce::String s; float size; int just; };
     std::vector<Text> texts;
     Display display{ *this };
-    juce::Image face, tag;
+    juce::Image tag;
     Knob *knob(std::function<int()> t, const char *label, float x, float y, float d, const char *lo = "", const char *hi = "");
     Fader *fader(std::function<int()> t, const char *label, float x, float y, const char *alt = "");
     Toggle *toggle(std::function<int()> t, float x, float y, int n, bool vertical, std::vector<juce::String> names);

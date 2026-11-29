@@ -12,8 +12,8 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux.
 
 ## Download
 
-[Releases](https://github.com/swtdr34mz-afk/ULIS-DMNA/releases) → the newest → **ULISDMNA-Windows.zip**,
-**ULISDMNA-macOS.zip** or **ULISDMNA-Linux.tar.gz**.
+[Releases](https://github.com/swtdr34mz-afk/ULIS-DMNA/releases) → the newest → **ULISDMNA-<version>-Windows.zip**,
+**ULISDMNA-<version>-macOS.zip** or **ULISDMNA-<version>-Linux.tar.gz**.
 
 ## Installieren
 

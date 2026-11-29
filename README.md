@@ -38,6 +38,7 @@ Ein Bedienfeld für beide Module, wie am DMNO ON:
   sieht ihn groß im Display.
 - **SHIFT:** die zweiten Funktionen in eckigen Klammern: TUNE → FINE, DELAY → [PHASE], die Fader A → [H], D → [R];
   die Tasten 1–8 → die Bänke A–H.
+- **Presets wechseln:** PREV / NEXT unter dem Display; **Rechtsklick aufs Display** (oder Klick auf den Namen oben rechts) öffnet die Liste aller Presets, nach Bänken sortiert; Encoder B im Menü PERF/PATCH blättert ebenfalls.
 - **1–8:** die Performances der Bank. **MANUAL** [INIT]: das gewählte Modul auf seine Grundwerte.
 - **PLAY MODE:** drehen wählt den Modus, ein Klick schaltet in SINGLE und DUAL das Modul um. SPLIT: ab der Split-Note
   spielt ULIS 1, darunter ULIS 2 (die Note im Menü PERF/PATCH). CASCADE: ULIS 1 wird zum Oszillator von ULIS 2

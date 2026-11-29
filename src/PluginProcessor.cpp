@@ -51,6 +51,7 @@ UdProcessor::UdProcessor()
         env1[m].store(0); env2[m].store(0); lfo1[m].store(0); lfo2[m].store(0); meter[m].store(0);
     }
     engine = ud_new(44100.0f);
+    ui = std::make_shared<juce::SharedResourcePointer<ud_ui::UiResources>>();   /* (the hide drawn now, in the background) */
     uiScale.store(lastScale());
     loadUserPresets();
 }

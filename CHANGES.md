@@ -4,6 +4,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.3
+- Loads much faster: the panel used to take several seconds to appear the first time (its leather was drawn pixel by pixel on one core). Now it is drawn on all cores in the background as soon as the plugin loads, so the window is usually ready the moment you open it - and reopening it is instant.
+- The plugin itself starts quicker too (its wave tables are built about ten times faster). Sound and look unchanged.
+
 ## 0.2.2
 - PREV and NEXT buttons under the display: step through the presets one by one.
 - All presets in one list: right-click the display (or click the preset's name at its top right) and pick any preset, sorted by bank A-H with its kind (PAD, BASS, LEAD ...); your own presets below them.

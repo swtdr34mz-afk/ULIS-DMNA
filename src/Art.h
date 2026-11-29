@@ -5,6 +5,7 @@
  * vacuum fluorescent display's glass. The light comes from the top left. */
 #pragma once
 #include <juce_graphics/juce_graphics.h>
+#include <atomic>
 #include <vector>
 
 namespace ud_art {
@@ -12,7 +13,8 @@ namespace ud_art {
 constexpr float SCALE = 2.0f;            /* the images' pixels per panel unit */
 
 juce::Image leather(int w, int h, juce::uint32 seed,           /* black pebbled leather: the room's light, a lamp's */
-                    const std::vector<juce::Rectangle<float>> &wear);   /* reflection, polished where hands rest */
+                    const std::vector<juce::Rectangle<float>> &wear,    /* reflection, polished where hands rest (stop: */
+                    const std::atomic<bool> *stop = nullptr);           /* given up when set, an invalid image returned) */
 juce::Image dust(int w, int h, float scale, juce::uint32 seed);  /* dust and lint on the leather (under the controls) */
 void seam(juce::Graphics &g, const juce::Path &p, juce::uint32 seed);   /* a stitched seam along a path: groove, thread */
 void releaseCaches();                    /* (the last editor closed) */

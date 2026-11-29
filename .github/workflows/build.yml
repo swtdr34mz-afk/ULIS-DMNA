@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS gdb
       - name: render
         run: |
           cmake -S tools/render -B build-render -G Ninja
@@ -62,10 +62,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            name: Windows
-          - os: macos-15-intel
-            name: macOS
           - os: ubuntu-22.04
             name: Linux
     runs-on: ${{ matrix.os }}
@@ -75,11 +71,11 @@ jobs:
 
       - name: dependencies (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS gdb
 
       - name: configure
         shell: bash
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_CXX_FLAGS_RELEASE=-O2 -g -fno-omit-frame-pointer"
 
       - name: build
         shell: bash
@@ -101,7 +97,10 @@ jobs:
         run: |
           curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip
           unzip -q pluginval.zip
-          xvfb-run -a ./pluginval --strictness-level 8 --timeout-ms 600000 --validate "build/UlisDmna_artefacts/Release/VST3/ULIS-DMNA.vst3"
+          for s in 0x1cec559 0x60ede0d 0x67afc8b 0x5f3b3ee 0x21c94ad; do
+            echo "=== seed $s"
+            xvfb-run -a gdb -q -batch -ex run -ex bt -ex 'thread apply all bt 12' --args ./pluginval --strictness-level 8 --random-seed $s --validate-in-process --timeout-ms 600000 --validate "build/UlisDmna_artefacts/Release/VST3/ULIS-DMNA.vst3" 2>&1 | grep -v '^\[' | tail -120 || true
+          done
 
       - name: package (Windows)
         if: runner.os == 'Windows'

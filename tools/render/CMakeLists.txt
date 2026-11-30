@@ -19,9 +19,9 @@ juce_add_console_app(ud_render PRODUCT_NAME "ud_render")
 juce_add_binary_data(UDRenderData SOURCES
     ${R}/fonts/FiraSans-SemiBold.ttf ${R}/fonts/FiraSans-Bold.ttf ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png)
 target_sources(ud_render PRIVATE render.cpp
-    ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
+    ${R}/swtd-remote/SwtdRemote.cpp ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
     ${R}/dsp/ulis.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c ${R}/dsp/fx.c)
-target_include_directories(ud_render PRIVATE ${R}/dsp ${R}/src)
+target_include_directories(ud_render PRIVATE ${R}/dsp ${R}/src ${R}/swtd-remote)
 target_compile_definitions(ud_render PRIVATE
     JucePlugin_Name="ULIS-DMNA" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0
     JucePlugin_IsMidiEffect=0 JucePlugin_EditorRequiresKeyboardFocus=0
@@ -33,9 +33,9 @@ target_link_libraries(ud_render PRIVATE UDRenderData juce::juce_audio_utils juce
 # the window's size kept (tools/render/ui_test.cpp)
 juce_add_console_app(ud_ui_test PRODUCT_NAME "ud_ui_test")
 target_sources(ud_ui_test PRIVATE ui_test.cpp
-    ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
+    ${R}/swtd-remote/SwtdRemote.cpp ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
     ${R}/dsp/ulis.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c ${R}/dsp/fx.c)
-target_include_directories(ud_ui_test PRIVATE ${R}/dsp ${R}/src)
+target_include_directories(ud_ui_test PRIVATE ${R}/dsp ${R}/src ${R}/swtd-remote)
 get_target_property(UD_DEFS ud_render COMPILE_DEFINITIONS)
 target_compile_definitions(ud_ui_test PRIVATE ${UD_DEFS})
 target_link_libraries(ud_ui_test PRIVATE UDRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)

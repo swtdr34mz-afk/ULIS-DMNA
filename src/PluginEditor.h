@@ -5,6 +5,7 @@
  * MOD, VCF, LFO 1, ENV 1 and ENV 2 on faders). One set of controls for both modules: the red buttons choose which one
  * they play with. All of it in black leather with red saddle stitching. Drawn at 2000 x 900, scaled to the window. */
 #pragma once
+#include "TipsText.h"
 #include <atomic>
 #include <thread>
 #include "PluginProcessor.h"
@@ -229,5 +230,8 @@ private:
     ud_ui::Panel panel;
     szoom::Driver zoom{*this, panel, (float)ud_ui::Panel::W, (float)ud_ui::Panel::H, panel.red, panel.print, &panel.sharp};   /* (the section zoom) */
     bool ready = false;
+    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
+    swtd::Tips tips { this, "ulis-dmna", kTips };
+    swtd::HelpButton help { "ulis-dmna" };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(UdEditor)
 };

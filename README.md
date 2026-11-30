@@ -50,6 +50,12 @@ Ein Bedienfeld für beide Module, wie am DMNO ON:
 
 **Section zoom:** click a section's name (MIXER or CONTROL) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its name again brings the whole panel back.
 
+## Phone remote
+
+**PHONE** (on the top strip, after the model line): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets part 1's filter, both envelopes and voice (osc mix, detune, wave / PWM, LFO, portamento), FX balance, delay feedback, reverb, tempo and volume, ARP / ARP HOLD, ALL OFF and the presets (< >).
+Nothing to install; *New link* makes old codes stop working. Windows may ask once about network access: allow it for
+private networks.
+
 ## Building
 
     cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release

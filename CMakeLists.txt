@@ -68,7 +68,7 @@ juce_add_binary_data(UDData SOURCES
     res/swtdr34mz-tag.png)
 
 target_sources(UlisDmna PRIVATE
-    src/PluginProcessor.cpp
+    swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/Art.cpp
     dsp/ulis.c
@@ -76,7 +76,7 @@ target_sources(UlisDmna PRIVATE
     dsp/params_data.c
     dsp/presets.c dsp/fx.c)
 
-target_include_directories(UlisDmna PRIVATE dsp src)
+target_include_directories(UlisDmna PRIVATE dsp src swtd-remote)
 
 target_compile_definitions(UlisDmna PUBLIC
     JUCE_WEB_BROWSER=0

@@ -55,6 +55,7 @@ Ein Bedienfeld für beide Module, wie am DMNO ON:
 **PHONE** (on the top strip, after the model line): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets part 1's filter, both envelopes and voice (osc mix, detune, wave / PWM, LFO, portamento), FX balance, delay feedback, reverb, tempo and volume, ARP / ARP HOLD, ALL OFF and the presets (< >).
 Nothing to install; *New link* makes old codes stop working. Windows may ask once about network access: allow it for
 private networks.
+**EDIT** on the phone makes it your own page: hide controls, add any other control of the plugin, move and rename them, pick knob / fader / list and make your own tabs (saved on this computer; **DEFAULT** brings the original back).
 
 ## Building
 

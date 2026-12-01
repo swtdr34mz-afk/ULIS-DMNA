@@ -1058,7 +1058,7 @@ UdEditor::UdEditor(UdProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     ready = true;
     setSize((int)std::lround(ud_ui::Panel::W * s), (int)std::lround(ud_ui::Panel::H * s));
     addAndMakeVisible(help);
-    help.place(0.31f, 0.03f, 0.013f);
+    help.place(0.35f, 0.036f, 0.013f);   /* (right of PHONE) */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
@@ -1071,7 +1071,7 @@ UdEditor::~UdEditor() { UdProcessor::rememberScale(proc.uiScale.load()); }
 
 void UdEditor::resized()
 {
-    help.place(0.31f, 0.03f, 0.013f);
+    help.place(0.35f, 0.036f, 0.013f);   /* (right of PHONE) */
     float s = (float)getWidth() / (float)ud_ui::Panel::W;
     zoom.resized();                          /* (the panel's scale, or the zoomed box's) */
     if (ready) proc.uiScale.store(s);

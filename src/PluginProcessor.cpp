@@ -52,6 +52,7 @@ UdProcessor::UdProcessor()
     }
     engine = ud_new(44100.0f);
     ui = std::make_shared<juce::SharedResourcePointer<ud_ui::UiResources>>();   /* (the hide drawn now, in the background) */
+    moveFromFormerName();
     uiScale.store(lastScale());
     loadUserPresets();
     setupRemote();
@@ -88,9 +89,17 @@ void UdProcessor::setupRemote()
 }
 
 
+/* (the plugin was called ULIS-DMNA: its folder in the documents, the user's presets and settings, moved over once) */
+void UdProcessor::moveFromFormerName()
+{
+    auto docs = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+    auto oldDir = docs.getChildFile("ULIS-DMNA"), newDir = docs.getChildFile("HERRIN");
+    if (oldDir.isDirectory() && !newDir.exists()) oldDir.copyDirectoryTo(newDir);
+}
+
 static juce::File settingsFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("ULIS-DMNA").getChildFile("settings.xml");
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("HERRIN").getChildFile("settings.xml");
 }
 float UdProcessor::lastScale()
 {
@@ -239,7 +248,7 @@ const juce::String UdProcessor::getProgramName(int index)
 
 juce::File UdProcessor::presetFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("ULIS-DMNA").getChildFile("Presets");
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("HERRIN").getChildFile("Presets");
 }
 
 void UdProcessor::loadUserPresets()

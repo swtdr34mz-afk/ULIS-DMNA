@@ -1,4 +1,4 @@
-# Builds ULIS-DMNA for Windows (VST3), the Mac (VST3, AU, Standalone; Apple Silicon and Intel) and Linux (VST3, LV2,
+# Builds HERRIN for Windows (VST3), the Mac (VST3, AU, Standalone; Apple Silicon and Intel) and Linux (VST3, LV2,
 # Standalone) on every push, checks it with pluginval, runs the engine's tests and renders the panel.
 # The zips are under the run's "Artifacts"; a tag v* (or a release published on GitHub) also puts them in its release.
 # Mac runners are scarce (a few at a time for the whole account): the Mac builds only on a release (tag, release,
@@ -40,7 +40,7 @@ jobs:
           ./demo
       - uses: actions/upload-artifact@v4
         with:
-          name: ULISDMNA-demo-sounds
+          name: HERRIN-demo-sounds
           path: tests/out/*.wav
 
   # the panel as pictures (tools/render): the look, checked without a DAW
@@ -62,7 +62,7 @@ jobs:
           xvfb-run -a build-render/ud_ui_test_artefacts/Release/ud_ui_test || build-render/ud_ui_test_artefacts/Release/ud_ui_test
       - uses: actions/upload-artifact@v4
         with:
-          name: ULISDMNA-panel
+          name: HERRIN-panel
           path: shots/*.png
 
   build:
@@ -95,7 +95,7 @@ jobs:
             try { Invoke-WebRequest -Uri https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile pluginval.zip; Expand-Archive pluginval.zip -DestinationPath pluginval; break }
             catch { if ($i -eq 6) { throw }; Start-Sleep -Seconds 10 }
           }
-          $p = Start-Process -FilePath pluginval/pluginval.exe -ArgumentList '--strictness-level','8','--timeout-ms','600000','--output-dir','pluginval-log','--validate','"build/UlisDmna_artefacts/Release/VST3/ULIS-DMNA.vst3"' -Wait -PassThru -NoNewWindow
+          $p = Start-Process -FilePath pluginval/pluginval.exe -ArgumentList '--strictness-level','8','--timeout-ms','600000','--output-dir','pluginval-log','--validate','"build/UlisDmna_artefacts/Release/VST3/HERRIN.vst3"' -Wait -PassThru -NoNewWindow
           Get-ChildItem pluginval-log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName | Select-Object -Last 60 }
           if ($p.ExitCode -ne 0) { throw "pluginval failed ($($p.ExitCode))" }
 
@@ -108,18 +108,18 @@ jobs:
           # (pluginval on Linux now and then crashes in "Fuzz parameters" - not with the same seed again, not under gdb,
           #  not in an ASan fuzz of every parameter's values and texts with notes playing: a timing race in the headless
           #  run, not the plugin's sound; up to three tries)
-          for i in 1 2 3; do xvfb-run -a ./pluginval --strictness-level 8 --timeout-ms 600000 --validate "build/UlisDmna_artefacts/Release/VST3/ULIS-DMNA.vst3" && exit 0; echo "::warning::pluginval try $i did not pass"; done; exit 1
+          for i in 1 2 3; do xvfb-run -a ./pluginval --strictness-level 8 --timeout-ms 600000 --validate "build/UlisDmna_artefacts/Release/VST3/HERRIN.vst3" && exit 0; echo "::warning::pluginval try $i did not pass"; done; exit 1
 
       - name: package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $a = "build/UlisDmna_artefacts/Release"
-          $o = "ULISDMNA-Windows"
+          $o = "HERRIN-Windows"
           New-Item -ItemType Directory -Force $o | Out-Null
-          Copy-Item -Recurse "$a/VST3/ULIS-DMNA.vst3" $o/
+          Copy-Item -Recurse "$a/VST3/HERRIN.vst3" $o/
           Copy-Item README.md $o/
-          Compress-Archive -Path $o -DestinationPath ULISDMNA-Windows.zip
+          Compress-Archive -Path $o -DestinationPath HERRIN-Windows.zip
 
       - name: auval (macOS)
         if: runner.os == 'macOS'
@@ -127,7 +127,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
-          cp -R "build/UlisDmna_artefacts/Release/AU/ULIS-DMNA.component" ~/Library/Audio/Plug-Ins/Components/
+          cp -R "build/UlisDmna_artefacts/Release/AU/HERRIN.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
           auval -v aumu UlDm Swtd
 
@@ -136,24 +136,24 @@ jobs:
         shell: bash
         run: |
           a="build/UlisDmna_artefacts/Release"
-          o=ULISDMNA-macOS
+          o=HERRIN-macOS
           mkdir -p $o
-          cp -R "$a/VST3/ULIS-DMNA.vst3" "$a/AU/ULIS-DMNA.component" "$a/Standalone/ULIS-DMNA.app" $o/
+          cp -R "$a/VST3/HERRIN.vst3" "$a/AU/HERRIN.component" "$a/Standalone/HERRIN.app" $o/
           for b in $o/*.vst3 $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
-          lipo -info "$o/ULIS-DMNA.vst3/Contents/MacOS/ULIS-DMNA"
+          lipo -info "$o/HERRIN.vst3/Contents/MacOS/HERRIN"
           cp README.md $o/
           ditto -c -k --sequesterRsrc --keepParent $o $o.zip
           # the installer: VST3, AU and app in their folders, no xattr step (packaging/macos/build_pkg.sh)
-          packaging/macos/build_pkg.sh "$o" "$o.pkg"
+          PKG_OLD_NAMES="ULIS-DMNA" packaging/macos/build_pkg.sh "$o" "$o.pkg"
 
       - name: package (Linux)
         if: runner.os == 'Linux'
         shell: bash
         run: |
           a="build/UlisDmna_artefacts/Release"
-          o=ULISDMNA-Linux
+          o=HERRIN-Linux
           mkdir -p $o
-          cp -R "$a/VST3/ULIS-DMNA.vst3" "$a/LV2/ULIS-DMNA.lv2" "$a/Standalone/ULIS-DMNA" $o/
+          cp -R "$a/VST3/HERRIN.vst3" "$a/LV2/HERRIN.lv2" "$a/Standalone/HERRIN" $o/
           cp README.md $o/
           tar czf $o.tar.gz $o
 
@@ -172,17 +172,17 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ULISDMNA-${{ matrix.name }}
+          name: HERRIN-${{ matrix.name }}
           path: |
-            ULISDMNA-*.zip
-            ULISDMNA-*.tar.gz
-            ULISDMNA-*.pkg
+            HERRIN-*.zip
+            HERRIN-*.tar.gz
+            HERRIN-*.pkg
 
       - name: release
         if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'release' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            ULISDMNA-*.zip
-            ULISDMNA-*.tar.gz
-            ULISDMNA-*.pkg
+            HERRIN-*.zip
+            HERRIN-*.tar.gz
+            HERRIN-*.pkg

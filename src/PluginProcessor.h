@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (ULIS-DMNA) */
-/* ULIS-DMNA as a plugin (VST3, AU on the Mac, LV2 and VST3 on Linux) and a standalone app: the engine (dsp/ulis.h),
+/* HERRIN (formerly ULIS-DMNA) as a plugin (VST3, AU on the Mac, LV2 and VST3 on Linux) and a standalone app: the engine (dsp/ulis.h),
  * its parameters for the host (automation, MIDI learn through the host, saved with the project), the factory sounds
  * as the host's programs, MIDI in, an audio input for the EXT knob (a side chain), the user's own presets. */
 #pragma once
@@ -25,7 +25,7 @@ public:
     juce::AudioProcessorEditor *createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "ULIS-DMNA"; }
+    const juce::String getName() const override { return "HERRIN"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -40,7 +40,7 @@ public:
     void getStateInformation(juce::MemoryBlock &destData) override;
     void setStateInformation(const void *data, int sizeInBytes) override;
 
-    /* the user's own sounds (SAVE): files in Documents/ULIS-DMNA/Presets, after the factory ones */
+    /* the user's own sounds (SAVE): files in Documents/HERRIN/Presets, after the factory ones */
     struct UserPreset { juce::String name; std::vector<float> v; };
     std::vector<UserPreset> userPresets;
     static juce::File presetFolder();
@@ -60,6 +60,7 @@ public:
     std::atomic<float> uiScale{0.62f};        /* the window's size (the panel's scale), saved with the project */
     static float lastScale();
     static void rememberScale(float s);
+    static void moveFromFormerName();
     juce::MidiKeyboardState keyboardState;
 
     /* for the panel (written each block) */
@@ -82,7 +83,7 @@ private:
 
 public:
     /* the phone remote (swtd-remote/): the main controls from a phone on the Wi-Fi */
-    swtd::remote::Remote remote{"ULIS-DMNA", juce::Colour(0xffd9b26a), this};
+    swtd::remote::Remote remote{"HERRIN", juce::Colour(0xffd9b26a), this};
 
 private:
     void setupRemote();

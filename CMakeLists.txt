@@ -1,4 +1,4 @@
-# ULIS-DMNA - the plugin (VST3; AU on the Mac; LV2 on Linux) and the standalone app, with JUCE 8.
+# HERRIN (formerly ULIS-DMNA) - the plugin (VST3; AU on the Mac; LV2 on Linux) and the standalone app, with JUCE 8.
 #   cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release
 # JUCE comes from GitHub (or -DUD_JUCE_DIR=/path/to/JUCE).
 cmake_minimum_required(VERSION 3.22)
@@ -44,7 +44,7 @@ else()
 endif()
 
 juce_add_plugin(UlisDmna
-    PRODUCT_NAME "ULIS-DMNA"
+    PRODUCT_NAME "HERRIN"
     COMPANY_NAME "swtdr34mz"
     BUNDLE_ID "com.swtdr34mz.ulisdmna"
     PLUGIN_MANUFACTURER_CODE Swtd
@@ -58,7 +58,7 @@ juce_add_plugin(UlisDmna
     COPY_PLUGIN_AFTER_BUILD FALSE
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
-    LV2URI "https://github.com/swtdr34mz-afk/ULIS-DMNA"
+    LV2URI "https://github.com/swtdr34mz-afk/ULIS-DMNA"   # (kept, as the codes and the bundle id: projects saved with ULIS-DMNA load)
     MICROPHONE_PERMISSION_ENABLED FALSE)
 
 juce_add_binary_data(UDData SOURCES

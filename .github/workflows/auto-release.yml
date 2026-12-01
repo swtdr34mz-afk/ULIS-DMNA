@@ -26,7 +26,7 @@ jobs:
           if gh release view "v$v" >/dev/null 2>&1; then echo "v$v is out already"; exit 0; fi
           awk -v v="$v" '$0 ~ "^## " { on = ($2 == v); next } on' CHANGES.md > notes.md || true
           [ -s notes.md ] || echo "Version $v" > notes.md
-          name=$(gh repo view --json name -q .name)
+          name=HERRIN   # (the plugin's name; the repository keeps its old one)
           gh release create "v$v" --target "$GITHUB_SHA" --title "$name $v" --notes-file notes.md
           # the downloads: the build workflow on the new tag (a release made here does not start it by itself)
           gh workflow run build.yml --ref "v$v"

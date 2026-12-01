@@ -68,7 +68,7 @@ int main(void)
     const int n = SR * 6;
     float *l = malloc(sizeof(float) * n), *r = malloc(sizeof(float) * n);
     char path[256];
-    printf("ULIS-DMNA: %d factory performances, %d parameters\n", UD_NPRESETS, UD_NPARAM);
+    printf("HERRIN: %d factory performances, %d parameters\n", UD_NPRESETS, UD_NPARAM);
     double worst = 0;
     for (int i = 0; i < UD_NPRESETS; i++) {
         ud_t *u = with_preset(i);

@@ -1,6 +1,8 @@
-# ULIS-DMNA
+# HERRIN
 
-An eight-voice, two-part binaural hybrid synthesizer by **swtdr34mz**, after the UDO DMNO: two identical four-voice
+(Formerly ULIS-DMNA. Projects saved with ULIS-DMNA open with HERRIN; your own presets move over by themselves.)
+
+An eight-voice, two-part binaural hybrid synthesizer by **swtdr34mz**, in the spirit of the UDO DMNO: two identical four-voice
 modules (ULIS 1 and ULIS 2), each voice two DDS-style oscillators with a centroid and six sister oscillators spread
 across the stereo field, a dual-core analogue-modelled OTA filter (stereo, parallel or series, with its curated
 low-, high-, band-, all-pass and phase-shifter types and two resonance types), three envelopes, two LFOs, a seven-slot
@@ -8,28 +10,30 @@ matrix, an arpeggiator per module and eight play modes (SINGLE, DUAL, SPLIT, ONE
 CASCADE). DRIVER, CHORUS and EQ per module, a shared DELAY and REVERB. In black leather.
 VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux.
 
-![ULIS-DMNA](docs/panel.png)
+![HERRIN](docs/panel.png)
 
 ## Download
 
-[Releases](https://github.com/swtdr34mz-afk/ULIS-DMNA/releases) → the newest → **ULISDMNA-<version>-Windows.zip**,
-**ULISDMNA-<version>-macOS.zip** or **ULISDMNA-<version>-Linux.tar.gz**.
+[Releases](https://github.com/swtdr34mz-afk/ULIS-DMNA/releases) → the newest → **HERRIN-<version>-Windows.zip**,
+**HERRIN-<version>-macOS.zip** or **HERRIN-<version>-Linux.tar.gz**.
 
 ## Installieren
 
-- **Windows:** Zip entpacken, den Ordner `ULIS-DMNA.vst3` nach `C:\Program Files\Common Files\VST3\` kopieren, in
-  der DAW die Plugins neu einlesen. Hersteller: swtdr34mz.
-- **Mac:** Zip entpacken. `ULIS-DMNA.vst3` nach `~/Library/Audio/Plug-Ins/VST3/`, `ULIS-DMNA.component` nach
+- **Windows:** Zip entpacken, den Ordner `HERRIN.vst3` nach `C:\Program Files\Common Files\VST3\` kopieren, in
+  der DAW die Plugins neu einlesen. Hersteller: swtdr34mz. Ein alter Ordner `ULIS-DMNA.vst3` dort kann weg (HERRIN ersetzt
+  ihn; beide zugleich zeigen manche DAWs doppelt an).
+- **Mac:** Zip entpacken. `HERRIN.vst3` nach `~/Library/Audio/Plug-Ins/VST3/`, `HERRIN.component` nach
   `~/Library/Audio/Plug-Ins/Components/` (Logic, Ableton als AU). Beim ersten Start meldet macOS ggf., dass der
   Entwickler nicht verifiziert ist: Systemeinstellungen → Datenschutz & Sicherheit → *Trotzdem öffnen*.
-- **Linux:** `tar xzf ULISDMNA-Linux.tar.gz`; `ULIS-DMNA.vst3` nach `~/.vst3/`, `ULIS-DMNA.lv2` nach `~/.lv2/`
-  (Bitwig, Reaper, Ardour). `ULIS-DMNA` ist die Standalone-App (JACK oder ALSA).
+- **Linux:** `tar xzf HERRIN-Linux.tar.gz`; `HERRIN.vst3` nach `~/.vst3/`, `HERRIN.lv2` nach `~/.lv2/`
+  (Bitwig, Reaper, Ardour). `HERRIN` ist die Standalone-App (JACK oder ALSA).
 
 ## Bedienung
 
-Ein Bedienfeld für beide Module, wie am DMNO ON:
+Ein Bedienfeld für beide Module: oben der Weg des Klangs von links nach rechts (OSC, MOD, INPUT, VCF, MIXER), unten
+links das Pult mit Display, Seiten, Bänken und Tempo, rechts LFO/Hüllkurven und PLAY (Play Modes, Arpeggiator):
 
-- **Die roten Tasten 1 / 2** wählen, welches Modul die Regler rechts (OSC, MOD, VCF, LFO 1, ENV 1, ENV 2), die
+- **Die roten Tasten 1 / 2** wählen, welches Modul die Regler (OSC, MOD, INPUT, VCF, LFO 1, ENV 1, ENV 2), die
   Menüs und der Arpeggiator gerade bearbeiten. Im Play Mode SINGLE spielt das gewählte Modul. **SHIFT + 1**: die
   beiden Module tauschen (SWAP), **SHIFT + 2**: das gewählte ins andere kopieren (COPY).
 - **Das Display und die Encoder A–D:** die Menütasten (PERF/PATCH, VOICE/VCF, MOD, ARP/SEQ, FX/EQ) wählen ein Menü,
@@ -68,4 +72,4 @@ JUCE 8 comes from GitHub (or `-DUD_JUCE_DIR=/path/to/JUCE`). The engine (`dsp/`)
 
 ## License
 
-MPL-2.0. ULIS-DMNA is an independent tribute; DMNO is a product of UDO Audio, who have nothing to do with this plugin.
+MPL-2.0. HERRIN is unofficial and independent - not affiliated with UDO Audio; DMNO is their product.

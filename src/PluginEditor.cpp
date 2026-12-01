@@ -12,6 +12,8 @@ using juce::Colour;
 namespace {
 constexpr float PI = 3.14159265f;
 const Colour C_PRINT(0xffe9e6df), C_DIM(0xffa9a59d);
+const char *const PANEL_NAME = "HERRIN";                          /* (the name on the panel) */
+const char *const PANEL_TAGLINE = "TWIN-ENGINE  8-VOICE  BINAURAL  POLYSYNTH";
 juce::Image *leatherImg = nullptr;           /* (the hide: drawn once, kept while the plugin is loaded) */
 juce::Image *faceImg = nullptr;              /* (the panel's face, the same in every window) */
 std::mutex leatherLock;
@@ -20,8 +22,8 @@ juce::Image makeLeather(const std::atomic<bool> *stop)
 {
     /* where hands rest: the front edge, under the faders, around TAP, PLAY MODE, the menu buttons, CUTOFF */
     std::vector<juce::Rectangle<float>> wear = {
-        { 1100, 846, 860, 30 }, { 60, 858, 900, 26 }, { 60, 712, 90, 70 }, { 488, 712, 64, 64 }, { 400, 400, 560, 50 },
-        { 1612, 128, 76, 76 }, { 1380, 800, 200, 40 }, { 1760, 800, 200, 40 }, { 140, 120, 76, 76 } };
+        { 60, 946, 1900, 30 }, { 820, 830, 70, 70 }, { 1190, 840, 64, 64 }, { 52, 640, 680, 50 }, { 1244, 134, 76, 76 },
+        { 1866, 242, 72, 72 }, { 1380, 660, 200, 40 }, { 1760, 660, 200, 40 }, { 70, 830, 140, 60 } };
     return ud_art::leather(ud_ui::Panel::W, ud_ui::Panel::H, 0x1EA7u, wear, stop);
 }
 }
@@ -528,7 +530,7 @@ Panel::Panel(UdProcessor &p) : proc(p)
     build();
     /* PHONE: the phone remote's QR code, on the top strip after the model line */
     phone = proc.remote.makeButton(juce::Colour(0xffe6e1d8), juce::Colour(0xff1c1b1a));
-    phone->setBounds(482, 22, 104, 28);
+    phone->setBounds(560, 22, 104, 28);
     addAndMakeVisible(*phone);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     startTimerHz(30);
@@ -588,29 +590,143 @@ void Panel::build()
     };
 
     /* ------------------------------------------------------------------- the boxes --- */
-    boxes.push_back({ "MIXER", { 28, 66, 300, 580 } });
-    boxes.push_back({ "TEMPO", { 28, 658, 300, 214 }, true });
-    boxes.push_back({ "CONTROL", { 340, 66, 712, 806 } });
-    boxes.push_back({ "OSC 1", { 1064, 66, 236, 300 } });
-    boxes.push_back({ "OSC 2", { 1304, 66, 236, 300 } });
-    boxes.push_back({ "MOD", { 1064, 378, 476, 186 } });
-    boxes.push_back({ "VCF", { 1552, 66, 420, 498 } });
-    boxes.push_back({ "", { 1064, 576, 908, 296 } });
+    /* the sound's way from left to right along the top (OSC, MOD, INPUT, VCF, MIXER); below, the desk one plays
+       from (the display, its pages, the banks, the tempo), the envelopes and the play modes */
+    boxes.push_back({ "OSC", { 28, 66, 556, 360 } });
+    boxes.push_back({ "MOD", { 596, 66, 404, 360 } });
+    boxes.push_back({ "INPUT", { 1012, 66, 168, 360 } });
+    boxes.push_back({ "VCF", { 1192, 66, 368, 360 } });
+    boxes.push_back({ "MIXER", { 1572, 66, 400, 360 } });
+    boxes.push_back({ "CONTROL", { 28, 438, 1032, 534 } });
+    boxes.push_back({ "LFO / ENV", { 1072, 438, 900, 322 } });
+    boxes.push_back({ "PLAY", { 1072, 772, 900, 200 }, true });
+
+    /* ---------------------------------------------------------------------- OSC --- */
+    for (int o = 0; o < 2; o++) {
+        float x = o ? 470.0f : 142.0f;
+        text(x, 100, o ? "OSC 2" : "OSC 1", 12.0f, 1);
+        auto *w = knob(M_(o ? MP_O2_WAVE : MP_O1_WAVE), o ? "OSC 2" : "OSC 1", x, 196, 62);
+        w->rotary = true;
+        if (o) rotaryIcons.push_back({ w, { "~sin", "~saw", "~sqr", "~pls", "~tri", "~nse", "4", "5", "6", "~sqr*", "~saw*", "~sin*" } });
+        else rotaryIcons.push_back({ w, { "~sin", "~saw", "~sqr", "~pls", "~tri", "~nse", "1", "2", "3", "4", "5", "6" } });
+        knob(MS(o ? MP_O2_TUNE : MP_O1_TUNE, o ? MP_O2_FINE : MP_O1_FINE), "TUNE", x, 360, 46, "-", "+");
+        text(x, 316, "TUNE", 11.0f, 1);
+        text(x + 52, 316, "FINE", 9.0f, 1);
+        led([this] { return shift ? 1.0f : 0.0f; }, x + 52, 332, 2.6f);
+    }
+    text(306, 302, "SYNC", 11.0f, 1);
+    toggle(M_(MP_SYNC), 306, 360, 3, false, { "OFF", "2-1", "1-2" });
+
+    /* ---------------------------------------------------------------------- MOD --- */
+    {
+        knob(M_(MP_DETUNE), "DETUNE", 664, 170, 46, "0", "10");
+        knob(M_(MP_WAVEPWM), "WAVE / PWM", 798, 170, 46, "0", "10");
+        knob(M_(MP_PITCHMOD), "PITCH MOD", 932, 170, 46, "-", "+");
+        text(664, 124, "DETUNE", 11.0f, 1); text(798, 124, "WAVE / PWM", 11.0f, 1); text(932, 124, "PITCH MOD", 11.0f, 1);
+        toggle(M_(MP_OSC_TGT), 664, 290, 3, false, { "1", "BOTH", "2" });
+        text(664, 330, "OSC", 9.0f, 1);
+        led([this] { return (int)std::lround(proc.value(mp(MP_OSC_TGT))) != TG_2 ? 1.0f : 0.0f; }, 618, 290, 2.6f);
+        led([this] { return (int)std::lround(proc.value(mp(MP_OSC_TGT))) != TG_1 ? 1.0f : 0.0f; }, 710, 290, 2.6f);
+        toggle(M_(MP_WM_SRC), 798, 290, 3, false, { "MAN", "ENV1", "LFO1" });
+        text(798, 330, "SOURCE", 9.0f, 1);
+        toggle(M_(MP_PM_SRC), 932, 290, 3, false, { "ENV1", "LFO1", "CROSS" });
+        text(932, 330, "SOURCE", 9.0f, 1);
+    }
+
+    /* -------------------------------------------------------------------- INPUT --- */
+    text(1096, 102, "O.DRIVE", 9.0f, 1);
+    led([this] { return (proc.value(mp(MP_MX_O1)) > 0.5f || proc.value(mp(MP_MX_O2)) > 0.5f || proc.value(mp(MP_MX_EXT)) > 0.5f) ? 1.0f : 0.0f; }, 1146, 102, 2.8f);
+    knob(M_(MP_MX_O1), "OSC 1", 1096, 172, 44, "0", "10");
+    knob(M_(MP_MX_O2), "OSC 2", 1096, 274, 44, "0", "10");
+    knob(M_(MP_MX_EXT), "EXT", 1096, 376, 44, "0", "10");
+    text(1096, 130, "OSC 1", 11.0f, 1); text(1096, 232, "OSC 2", 11.0f, 1); text(1096, 334, "EXT / [1]", 11.0f, 1);
+
+    /* ---------------------------------------------------------------------- VCF --- */
+    knob(M_(MP_CUTOFF), "CUTOFF", 1280, 170, 72, "", "");
+    knob(M_(MP_RES), "RESONANCE", 1472, 170, 72, "", "");
+    text(1280, 106, "CUTOFF", 13.0f, 1); text(1472, 106, "RESONANCE", 13.0f, 1);
+    toggle(M_(MP_KTRK), 1376, 252, 3, false, { "OFF", "HALF", "FULL" });
+    text(1376, 206, "KEYTRACK", 10.0f, 1);
+    /* MODULATION: the amount for the source its switch chooses */
+    knob([this] { int s = (int)std::lround(proc.value(mp(MP_F_SRC))); return mp(s == FS_ENV1 ? MP_F_ENV : s == FS_LFO1 ? MP_F_LFO : MP_F_OSC2); },
+         "MODULATION", 1280, 316, 46, "-", "+");
+    text(1280, 272, "MODULATION", 11.0f, 1);
+    toggle(M_(MP_F_SRC), 1280, 398, 3, false, { "ENV1", "LFO1", "OSC2" });
+    knob(M_(MP_DELTA), "D-CUTOFF", 1472, 316, 46, "-", "+");
+    text(1472, 272, juce::String::fromUTF8("\xe2\x88\x86-CUTOFF"), 11.0f, 1);
+    toggle(M_(MP_ROUTE), 1472, 398, 3, false, { "ST", "PAR", "SER" });
 
     /* -------------------------------------------------------------------- MIXER --- */
-    knob(G_(P_VOLUME), "VOLUME", 178, 158, 72, "0", "10");
-    text(178, 104, "VOLUME", 13.0f, 1);
     for (int m = 0; m < 2; m++) {
-        float x = m ? 250.0f : 106.0f;
+        float x = m ? 1780.0f : 1664.0f;
         auto P = [m](int p) { return [m, p] { return PP(m, p); }; };
-        text(x, 252, m ? "[ 2 ]" : "[ 1 ]", 10.0f, 1);
-        text(x, 278, "FX SEND", 11.5f, 1); knob(P(MP_FXSEND), "FX SEND", x, 330, 48, "0", "10");
-        text(x, 400, "PAN", 11.5f, 1); knob(P(MP_PAN), "PAN", x, 452, 48, "L", "R");
-        text(x, 522, "LEVEL", 11.5f, 1); knob(P(MP_LEVEL), "LEVEL", x, 574, 48, "0", "10");
-        led([this, m] { return juce::jlimit(0.0f, 1.0f, proc.meter[m].load() * 6.0f); }, x + 46, 252, 2.6f);
+        text(x, 100, m ? "[ 2 ]" : "[ 1 ]", 10.0f, 1);
+        led([this, m] { return juce::jlimit(0.0f, 1.0f, proc.meter[m].load() * 6.0f); }, x + 36, 100, 2.6f);
+        text(x, 128, "LEVEL", 11.5f, 1); knob(P(MP_LEVEL), "LEVEL", x, 174, 48, "0", "10");
+        text(x, 232, "PAN", 11.5f, 1); knob(P(MP_PAN), "PAN", x, 278, 48, "L", "R");
+        text(x, 336, "FX SEND", 11.5f, 1); knob(P(MP_FXSEND), "FX SEND", x, 382, 48, "0", "10");
     }
-    /* -------------------------------------------------------------------- TEMPO --- */
-    button(Button::GREY, "TAP", 100, 742, 74, 62, [this] {
+    knob(G_(P_VOLUME), "VOLUME", 1902, 278, 64, "0", "10");
+    text(1902, 222, "VOLUME", 13.0f, 1);
+
+    /* ------------------------------------------------------------------ CONTROL --- */
+    addAndMakeVisible(display);
+    display.setBounds(52, 466, 660, 168);
+    const char *enc[4] = { "A", "B", "C", "D" };
+    for (int i = 0; i < 4; i++) {
+        auto *e = new Encoder(*this, i, 46);
+        owned.emplace_back(e); addAndMakeVisible(e); encoders.push_back(e);
+        float x = 112.0f + 130.0f * (float)i;
+        e->setBounds((int)x - 33, 704 - 33, 66, 66);
+        text(x - 40, 688, enc[i], 10.0f, 0);
+    }
+    /* PREV / NEXT: beside the encoders, under the preset's name */
+    button(Button::GREY, "PREV", 618, 708, 58, 50, [this] { stepPreset(-1); })->hasLed = false;
+    button(Button::GREY, "NEXT", 684, 708, 58, 50, [this] { stepPreset(1); })->hasLed = false;
+    text(618, 674, "PREV", 11.0f, 1);
+    text(684, 674, "NEXT", 11.0f, 1);
+    /* the pages: two columns beside the display, SHIFT the last */
+    const char *menus[5] = { "PERF/PATCH", "VOICE/VCF", "MOD", "ARP/SEQ", "FX/EQ" };
+    for (int i = 0; i < 6; i++) {
+        float x = i % 2 ? 960.0f : 830.0f, y = 512.0f + 96.0f * (float)(i / 2);
+        if (i < 5) {
+            auto *b = button(Button::GREY, menus[i], x, y, 80, 54, [this, i] { if (menu == i) page[i] = (page[i] + 1) % (int)pages(i).size(); menu = i; lastTouched = -1; display.repaint(); });
+            b->lit = [this, i] { return menu == i; };
+            text(x, y - 40, menus[i], 11.0f, 1);
+        } else {
+            auto *b = button(Button::GREY, "SHIFT", x, y, 80, 54, [this] { shift = !shift; for (auto *c : controls) c->repaint(); repaint(); });
+            b->ledLevel = [this] { return shift ? ((blinkPhase / 8) % 2 == 0 ? 1.0f : 0.35f) : 0.0f; };
+            text(x, y - 40, "[ SHIFT ]", 11.0f, 1);
+        }
+    }
+    /* the red module buttons; with SHIFT: SWAP, COPY */
+    for (int m = 0; m < 2; m++) {
+        float x = 94.0f + 82.0f * (float)m;
+        auto *b = button(Button::RED, m ? "2" : "1", x, 860, 70, 60, [this, m] {
+            if (shift) { if (m == 0) proc.swapModules(); else proc.copyModule(sel()); shift = false; repaint(); return; }
+            proc.setValue(P_SELECT, (float)m); touched(P_SELECT);
+            for (auto *c : controls) c->repaint();
+        });
+        b->lit = [this, m] { return sel() == m; };
+        text(x, 816, m ? "[ 2 ]" : "[ 1 ]", 10.0f, 1);
+        text(x, 906, m ? "[ COPY ]" : "[ SWAP ]", 9.5f, 1);
+    }
+    /* 1..8: the performances of the bank; with SHIFT the bank */
+    for (int i = 0; i < 8; i++) {
+        float x = 280.0f + 58.0f * (float)i;
+        auto *b = button(Button::GREY, juce::String(i + 1).toRawUTF8(), x, 860, 54, 60, [this, i] {
+            int n = proc.getNumPrograms(), cur = proc.getCurrentProgram();
+            int target = shift ? i * 8 + cur % 8 : (cur / 8) * 8 + i;
+            if (target < n) proc.setCurrentProgram(target);
+            shift = false; lastTouched = -1; repaint();
+        });
+        b->lit = [this, i] { int c = proc.getCurrentProgram(); return shift ? c / 8 == i : c % 8 == i; };
+        text(x, 816, juce::String(i + 1), 11.0f, 1);
+        text(x, 906, "BANK " + juce::String::charToString((juce::juce_wchar)('A' + i)), 8.5f, 1);
+    }
+    /* TEMPO: TAP ([SPY]) and CLOCK, in the desk's corner */
+    text(895, 784, "TEMPO", 12.0f, 1);
+    button(Button::GREY, "TAP", 850, 860, 70, 60, [this] {
         double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
         if (!taps.empty() && now - taps.back() > 2.0) taps.clear();
         taps.push_back(now);
@@ -621,181 +737,72 @@ void Panel::build()
             touched(P_TEMPO);
         }
     })->hasLed = false;
-    text(100, 790, "[ SPY ]", 9.5f, 1);
-    text(250, 690, "CLOCK", 11.5f, 1);
-    knob(G_(P_TEMPO), "CLOCK", 250, 744, 50, "-", "+");
-    led([this] { float bpm = proc.tempo.load(); double t = juce::Time::getMillisecondCounterHiRes() * 0.001 * bpm / 60.0; return (float)(t - std::floor(t) < 0.18 ? 1.0 : 0.0); }, 178, 802);
+    text(850, 816, "TAP", 11.0f, 1);
+    text(850, 906, "[ SPY ]", 9.5f, 1);
+    text(970, 816, "CLOCK", 11.0f, 1);
+    knob(G_(P_TEMPO), "CLOCK", 970, 864, 50, "-", "+");
+    led([this] { float bpm = proc.tempo.load(); double t = juce::Time::getMillisecondCounterHiRes() * 0.001 * bpm / 60.0; return (float)(t - std::floor(t) < 0.18 ? 1.0 : 0.0); }, 1016, 816);
 
-    /* ------------------------------------------------------------------ CONTROL --- */
-    addAndMakeVisible(display);
-    display.setBounds(366, 92, 660, 168);
-    const char *enc[4] = { "A", "B", "C", "D" };
-    for (int i = 0; i < 4; i++) {
-        auto *e = new Encoder(*this, i, 46);
-        owned.emplace_back(e); addAndMakeVisible(e); encoders.push_back(e);
-        float x = 432.0f + 136.0f * (float)i;
-        e->setBounds((int)x - 33, 312 - 33, 66, 66);
-        text(x - 40, 296, enc[i], 10.0f, 0);
-    }
-    /* PREV / NEXT: under the preset's name, beside the encoders */
-    button(Button::GREY, "PREV", 924, 316, 58, 50, [this] { stepPreset(-1); })->hasLed = false;
-    button(Button::GREY, "NEXT", 990, 316, 58, 50, [this] { stepPreset(1); })->hasLed = false;
-    text(924, 284, "PREV", 11.0f, 1);
-    text(990, 284, "NEXT", 11.0f, 1);
-    const char *menus[5] = { "PERF/PATCH", "VOICE/VCF", "MOD", "ARP/SEQ", "FX/EQ" };
-    for (int i = 0; i < 5; i++) {
-        float x = 420.0f + 108.0f * (float)i;
-        auto *b = button(Button::GREY, menus[i], x, 420, 80, 58, [this, i] { if (menu == i) page[i] = (page[i] + 1) % (int)pages(i).size(); menu = i; lastTouched = -1; display.repaint(); });
-        b->lit = [this, i] { return menu == i; };
-        text(x, 378, menus[i], 11.0f, 1);
-    }
+    /* ----------------------------------------------------- LFO 1, ENV 1, ENV 2 --- */
     {
-        auto *b = button(Button::GREY, "SHIFT", 960, 420, 80, 58, [this] { shift = !shift; for (auto *c : controls) c->repaint(); repaint(); });
-        b->ledLevel = [this] { return shift ? ((blinkPhase / 8) % 2 == 0 ? 1.0f : 0.35f) : 0.0f; };
-        text(960, 378, "[ SHIFT ]", 11.0f, 1);
+        const float dy = -136.0f;   /* (the row's height: as it always was) */
+        toggle(M_(MP_L1_MODE), 1150, 624 + dy, 3, false, { "FREE", "ONCE", "RST" });
+        text(1150, 650 + dy, "-    OSC1    OSC2", 8.0f, 1);
+        auto *w = knob(M_(MP_L1_WAVE), "LFO 1", 1150, 770 + dy, 54);
+        w->rotary = true;
+        rotaryIcons.push_back({ w, { "~sin", "~saw", "~sh", "~sqr", "~ramp", "~nse", "~tri", "~nsin", "1", "2", "HF", "HF TRK" } });
+        led([this] { return 0.5f + 0.5f * proc.lfo1[sel()].load(); }, 1092, 712, 3.0f);
+        fader(M_(MP_L1_RATE), "RATE", 1250, 624 + dy);
+        fader(MS(MP_L1_DELAY, MP_L1_PHASE), "DELAY", 1316, 624 + dy, "[ PHASE ]");
+        fader(MS(MP_E1_A, MP_E1_H), "A", 1420, 624 + dy, "[ H ]");
+        fader(MS(MP_E1_D, MP_E1_R), "D", 1490, 624 + dy, "[ R ]");
+        fader(M_(MP_E1_S), "S", 1560, 624 + dy);
+        toggle(M_(MP_E1_MODE), 1614, 700 + dy, 3, true, { "NORM", "INV", "LOOP" });
+        led([this] { return (int)std::lround(proc.value(mp(MP_E1_MODE))) == EM_LOOP ? proc.env1[sel()].load() : 0.0f; }, 1614, 650 + dy, 2.8f);
+        toggle(M_(MP_VCA_SRC), 1712, 700 + dy, 3, true, { "ENV2", "ENV3", "ON/EXT" });
+        fader(M_(MP_E2_A), "A", 1800, 624 + dy);
+        fader(MS(MP_E2_D, MP_E2_R), "D", 1866, 624 + dy, "[ R ]");
+        fader(M_(MP_E2_S), "S", 1932, 624 + dy);
+        text(1490, 740, "ENV 1 - PITCH / VCF", 11.0f, 1);
+        text(1866, 740, "ENV 2 - VCA", 11.0f, 1);
+        text(1196, 740, "LFO 1", 11.0f, 1);
     }
-    /* the red module buttons; with SHIFT: SWAP, COPY */
-    for (int m = 0; m < 2; m++) {
-        float x = 420.0f + 84.0f * (float)m;
-        auto *b = button(Button::RED, m ? "2" : "1", x, 548, 72, 62, [this, m] {
-            if (shift) { if (m == 0) proc.swapModules(); else proc.copyModule(sel()); shift = false; repaint(); return; }
-            proc.setValue(P_SELECT, (float)m); touched(P_SELECT);
-            for (auto *c : controls) c->repaint();
-        });
-        b->lit = [this, m] { return sel() == m; };
-        text(x, 508, m ? "[ 2 ]" : "[ 1 ]", 10.0f, 1);
-        text(x, 592, m ? "[ COPY ]" : "[ SWAP ]", 9.5f, 1);
-    }
-    /* 1..8: the performances of the bank; with SHIFT the bank */
-    for (int i = 0; i < 8; i++) {
-        float x = 610.0f + 58.0f * (float)i;
-        auto *b = button(Button::GREY, juce::String(i + 1).toRawUTF8(), x, 548, 56, 62, [this, i] {
-            int n = proc.getNumPrograms(), cur = proc.getCurrentProgram();
-            int target = shift ? i * 8 + cur % 8 : (cur / 8) * 8 + i;
-            if (target < n) proc.setCurrentProgram(target);
-            shift = false; lastTouched = -1; repaint();
-        });
-        b->lit = [this, i] { int c = proc.getCurrentProgram(); return shift ? c / 8 == i : c % 8 == i; };
-        text(x, 508, juce::String(i + 1), 11.0f, 1);
-        text(x, 592, "BANK " + juce::String::charToString((juce::juce_wchar)('A' + i)), 8.5f, 1);
-    }
-    /* PLAY MODE: the big encoder and its eight lamps; a click on it (SINGLE, DUAL) switches the module */
+
+    /* --------------------------------------------- PLAY: the modes, MANUAL, HOLD, ARP --- */
     {
-        auto *k = knob(G_(P_PLAYMODE), "PLAY MODE", 520, 742, 58);
+        auto *k = knob(G_(P_PLAYMODE), "PLAY MODE", 1222, 872, 58);
         k->rotary = true;
         k->onClick = [this] { int pm = (int)std::lround(proc.value(P_PLAYMODE)); if (pm == PLM_SINGLE || pm == PLM_DUAL) { proc.setValue(P_SELECT, (float)(1 - sel())); touched(P_SELECT); } };
-        text(520, 690, "PLAY", 12.0f, 1);
-        text(520, 798, "MODE", 12.0f, 1);
+        text(1222, 800, "PLAY MODE", 11.0f, 1);
         static const char *const PM[8] = { "SINGLE", "DUAL", "SPLIT", "ONE-TWO", "ROTATE", "RANDOM", "CHAOS", "CASCADE" };
-        static const float LY[4] = { 816, 776, 736, 696 };
+        static const float LY[4] = { 932, 900, 868, 836 };
         for (int i = 0; i < 8; i++) {
             bool left = i < 4;
-            float x = left ? 456.0f : 584.0f, y = left ? LY[i] : LY[7 - i];
+            float x = left ? 1160.0f : 1284.0f, y = left ? LY[i] : LY[7 - i];
             led([this, i] { return (int)std::lround(proc.value(P_PLAYMODE)) == i ? 1.0f : 0.0f; }, x, y, 3.0f);
             text(left ? x - 10.0f : x + 10.0f, y, PM[i], 9.0f, left ? 2 : 0);
         }
     }
-    /* MANUAL ([INIT]: the edited module to its defaults), HOLD, the arpeggiator */
-    button(Button::GREY, "MANUAL", 684, 742, 66, 58, [this] {
+    button(Button::GREY, "MANUAL", 1470, 872, 66, 58, [this] {
         for (int i = 0; i < MP_COUNT; i++) proc.setValue(mp(i), ud_param_info(mp(i))->def);
         touched(mp(MP_CUTOFF));
     })->hasLed = false;
-    text(684, 700, "MANUAL", 11.0f, 1);
-    text(684, 784, "[ INIT ]", 9.5f, 1);
+    text(1470, 830, "MANUAL", 11.0f, 1);
+    text(1470, 914, "[ INIT ]", 9.5f, 1);
     {
-        auto *b = button(Button::GREY, "HOLD", 762, 742, 66, 58, [this] { int i = mp(MP_A_HOLD); proc.setValue(i, proc.value(i) > 0.5f ? 0.0f : 1.0f); touched(i); });
+        auto *b = button(Button::GREY, "HOLD", 1552, 872, 66, 58, [this] { int i = mp(MP_A_HOLD); proc.setValue(i, proc.value(i) > 0.5f ? 0.0f : 1.0f); touched(i); });
         b->lit = [this] { return proc.value(mp(MP_A_HOLD)) > 0.5f; };
-        text(762, 700, "HOLD", 11.0f, 1);
+        text(1552, 830, "HOLD", 11.0f, 1);
     }
-    text(925, 662, "ARP / SEQ", 11.0f, 1);
-    led([this] { return proc.value(mp(MP_A_ON)) > 0.5f ? 1.0f : 0.0f; }, 925, 682, 3.0f);
+    text(1806, 800, "ARP / SEQ", 11.0f, 1);
+    led([this] { return proc.value(mp(MP_A_ON)) > 0.5f ? 1.0f : 0.0f; }, 1860, 800, 3.0f);
     {
-        auto *on = button(Button::WIDE, "ON", 850, 742, 72, 58, [this] { int i = mp(MP_A_ON); proc.setValue(i, proc.value(i) > 0.5f ? 0.0f : 1.0f); touched(i); });
+        auto *on = button(Button::WIDE, "ON", 1720, 872, 72, 58, [this] { int i = mp(MP_A_ON); proc.setValue(i, proc.value(i) > 0.5f ? 0.0f : 1.0f); touched(i); });
         on->lit = [this] { return proc.value(mp(MP_A_ON)) > 0.5f; };
-        button(Button::WIDE, "MODE", 925, 742, 72, 58, [this] { int i = mp(MP_A_MODE); proc.setValue(i, (float)(((int)std::lround(proc.value(i)) + 1) % 7)); touched(i); menu = 3; page[3] = 0; })->hasLed = false;
-        button(Button::WIDE, "RANGE", 1000, 742, 72, 58, [this] { int i = mp(MP_A_RANGE); proc.setValue(i, (float)(((int)std::lround(proc.value(i)) + 1) % 4)); touched(i); menu = 3; page[3] = 0; })->hasLed = false;
-        text(850, 700, "ON", 11.0f, 1); text(925, 700, "MODE", 11.0f, 1); text(1000, 700, "RANGE", 11.0f, 1);
+        button(Button::WIDE, "MODE", 1806, 872, 72, 58, [this] { int i = mp(MP_A_MODE); proc.setValue(i, (float)(((int)std::lround(proc.value(i)) + 1) % 7)); touched(i); menu = 3; page[3] = 0; })->hasLed = false;
+        button(Button::WIDE, "RANGE", 1892, 872, 72, 58, [this] { int i = mp(MP_A_RANGE); proc.setValue(i, (float)(((int)std::lround(proc.value(i)) + 1) % 4)); touched(i); menu = 3; page[3] = 0; })->hasLed = false;
+        text(1720, 830, "ON", 11.0f, 1); text(1806, 830, "MODE", 11.0f, 1); text(1892, 830, "RANGE", 11.0f, 1);
     }
-
-    /* ------------------------------------------------------------- OSC 1, OSC 2 --- */
-    for (int o = 0; o < 2; o++) {
-        float x = o ? 1422.0f : 1182.0f;
-        auto *w = knob(M_(o ? MP_O2_WAVE : MP_O1_WAVE), o ? "OSC 2" : "OSC 1", x, 168, 62);
-        w->rotary = true;
-        if (o) rotaryIcons.push_back({ w, { "~sin", "~saw", "~sqr", "~pls", "~tri", "~nse", "4", "5", "6", "~sqr*", "~saw*", "~sin*" } });
-        else rotaryIcons.push_back({ w, { "~sin", "~saw", "~sqr", "~pls", "~tri", "~nse", "1", "2", "3", "4", "5", "6" } });
-        text(x - 82, 96, "DDS", 9.0f, 0);
-        knob(MS(o ? MP_O2_TUNE : MP_O1_TUNE, o ? MP_O2_FINE : MP_O1_FINE), "TUNE", x, 306, 46, "-", "+");
-        text(x, 262, "TUNE", 11.0f, 1);
-        text(x + 52, 262, "FINE", 9.0f, 1);
-        led([this] { return shift ? 1.0f : 0.0f; }, x + 52, 278, 2.6f);
-    }
-    text(1302, 238, "DDS", 11.0f, 1); text(1302, 252, "SYNC", 11.0f, 1);
-    toggle(M_(MP_SYNC), 1302, 300, 3, false, { "OFF", "2-1", "1-2" });
-
-    /* ---------------------------------------------------------------------- MOD --- */
-    {
-        auto *t1 = toggle(M_(MP_OSC_TGT), 1150, 430, 3, false, { "1", "BOTH", "2" });
-        (void)t1;
-        text(1080, 406, "OSC:", 8.5f, 0);
-        led([this] { return (int)std::lround(proc.value(mp(MP_OSC_TGT))) != TG_2 ? 1.0f : 0.0f; }, 1104, 430, 2.6f);
-        led([this] { return (int)std::lround(proc.value(mp(MP_OSC_TGT))) != TG_1 ? 1.0f : 0.0f; }, 1196, 430, 2.6f);
-        toggle(M_(MP_WM_SRC), 1302, 430, 3, false, { "MAN", "ENV1", "LFO1" });
-        toggle(M_(MP_PM_SRC), 1454, 430, 3, false, { "ENV1", "LFO1", "CROSS" });
-        knob(M_(MP_DETUNE), "DETUNE", 1150, 506, 46, "0", "10");
-        knob(M_(MP_WAVEPWM), "WAVE / PWM", 1302, 506, 46, "0", "10");
-        knob(M_(MP_PITCHMOD), "PITCH MOD", 1454, 506, 46, "-", "+");
-        text(1150, 462, "DETUNE", 11.0f, 1); text(1302, 462, "WAVE / PWM", 11.0f, 1); text(1454, 462, "PITCH MOD", 11.0f, 1);
-    }
-
-    /* ---------------------------------------------------------------------- VCF --- */
-    knob(M_(MP_CUTOFF), "CUTOFF", 1650, 166, 72, "", "");
-    knob(M_(MP_RES), "RESONANCE", 1874, 166, 72, "", "");
-    text(1650, 104, "CUTOFF", 13.0f, 1); text(1874, 104, "RESONANCE", 13.0f, 1);
-    /* MODULATION: the amount for the source its switch chooses */
-    knob([this] { int s = (int)std::lround(proc.value(mp(MP_F_SRC))); return mp(s == FS_ENV1 ? MP_F_ENV : s == FS_LFO1 ? MP_F_LFO : MP_F_OSC2); },
-         "MODULATION", 1650, 300, 46, "-", "+");
-    text(1650, 256, "MODULATION", 11.0f, 1);
-    toggle(M_(MP_F_SRC), 1650, 384, 3, false, { "ENV1", "LFO1", "OSC2" });
-    toggle(M_(MP_KTRK), 1762, 246, 3, false, { "OFF", "HALF", "FULL" });
-    text(1762, 204, "KEYTRACK", 11.0f, 1);
-    knob(M_(MP_DELTA), "D-CUTOFF", 1874, 300, 46, "-", "+");
-    text(1874, 256, juce::String::fromUTF8("\xe2\x88\x86-CUTOFF"), 11.0f, 1);
-    toggle(M_(MP_ROUTE), 1874, 384, 3, false, { "ST", "PAR", "SER" });
-    text(1708, 444, "OSC 1", 11.0f, 1); text(1762, 444, ""); text(1820, 444, "OSC 2", 11.0f, 1);
-    text(1600, 444, "O.DRIVE", 9.0f, 1);
-    led([this] { return (proc.value(mp(MP_MX_O1)) > 0.5f || proc.value(mp(MP_MX_O2)) > 0.5f || proc.value(mp(MP_MX_EXT)) > 0.5f) ? 1.0f : 0.0f; }, 1600, 462, 2.8f);
-    knob(M_(MP_MX_O1), "OSC 1", 1650, 506, 44, "0", "10");
-    knob(M_(MP_MX_O2), "OSC 2", 1762, 506, 44, "0", "10");
-    knob(M_(MP_MX_EXT), "EXT", 1874, 506, 44, "0", "10");
-    text(1874, 444, "EXT / [1]", 11.0f, 1);
-
-    /* ----------------------------------------------------- LFO 1, ENV 1, ENV 2 --- */
-    toggle(M_(MP_L1_MODE), 1150, 624, 3, false, { "FREE", "ONCE", "RST" });
-    text(1150, 650, "-    OSC1    OSC2", 8.0f, 1);
-    {
-        auto *w = knob(M_(MP_L1_WAVE), "LFO 1", 1150, 770, 54);
-        w->rotary = true;
-        rotaryIcons.push_back({ w, { "~sin", "~saw", "~sh", "~sqr", "~ramp", "~nse", "~tri", "~nsin", "1", "2", "HF", "HF TRK" } });
-    }
-    led([this] { return 0.5f + 0.5f * proc.lfo1[sel()].load(); }, 1086, 846, 3.0f);
-    fader(M_(MP_L1_RATE), "RATE", 1250, 624);
-    fader(MS(MP_L1_DELAY, MP_L1_PHASE), "DELAY", 1316, 624, "[ PHASE ]");
-    fader(MS(MP_E1_A, MP_E1_H), "A", 1410, 624, "[ H ]");
-    fader(MS(MP_E1_D, MP_E1_R), "D", 1480, 624, "[ R ]");
-    fader(M_(MP_E1_S), "S", 1550, 624);
-    toggle(M_(MP_E1_MODE), 1622, 700, 3, true, { "NORM", "INV", "LOOP" });
-    led([this] { return (int)std::lround(proc.value(mp(MP_E1_MODE))) == EM_LOOP ? proc.env1[sel()].load() : 0.0f; }, 1622, 650, 2.8f);
-    toggle(M_(MP_VCA_SRC), 1716, 760, 3, true, { "ENV2", "ENV3", "ON/EXT" });
-    fader(M_(MP_E2_A), "A", 1790, 624);
-    fader(MS(MP_E2_D, MP_E2_R), "D", 1860, 624, "[ R ]");
-    fader(M_(MP_E2_S), "S", 1930, 624);
-    text(1480, 594, "ENV 1", 12.0f, 1);
-    text(1860, 594, "ENV 2", 12.0f, 1);
-    text(1196, 860, "LFO 1", 12.0f, 1);
-    text(1500, 860, "PITCH / VCF", 12.0f, 1);
-    text(1860, 860, "VCA", 12.0f, 1);
-
 }
 
 /* --------------------------------------------------------------------------- the panel's face --- */
@@ -840,19 +847,19 @@ void Panel::paintFace(juce::Graphics &g)
         juce::Path edge; edge.addRoundedRectangle(juce::Rectangle<float>(10, 10, (float)W - 20, (float)H - 20), 9.0f);
         ud_art::seam(g, edge, 0x51u);
     }
-    /* the name: outlined letters, as UDO print theirs; what it is */
+    /* the name: stamped into the leather (blind, without ink: pressed in, its lower edges catching the light); what it is */
     {
-        auto nameF = F.heading(30.0f).withExtraKerningFactor(0.22f);
+        auto nameF = F.heading(36.0f).withExtraKerningFactor(0.20f);
         juce::GlyphArrangement ga;
-        ga.addLineOfText(nameF, "ULIS-DMNA", 36.0f, 50.0f);
+        ga.addLineOfText(nameF, PANEL_NAME, 38.0f, 53.0f);
         juce::Path np; ga.createPath(np);
-        g.setColour(Colour(0x90000000)); g.strokePath(np, juce::PathStrokeType(2.2f), juce::AffineTransform::translation(0.6f, 1.2f));
-        g.setColour(C_PRINT); g.strokePath(np, juce::PathStrokeType(1.3f));
-        float nw = juce::GlyphArrangement::getStringWidth(nameF, "ULIS-DMNA");
-        g.setFont(F.heading(9.5f));
+        g.setColour(Colour(0x8cffffff)); g.fillPath(np, juce::AffineTransform::translation(0.0f, 1.5f));   /* (the lit lower lip) */
+        g.setColour(Colour(0xe0000000)); g.fillPath(np, juce::AffineTransform::translation(0.0f, -1.0f));  /* (the shaded upper wall) */
+        g.setColour(Colour(0xff26221f)); g.fillPath(np);                                                    /* (the pressed floor, polished) */
+        float nw = juce::GlyphArrangement::getStringWidth(nameF, PANEL_NAME);
+        g.setFont(F.heading(10.5f));
         g.setColour(C_DIM);
-        g.drawText("8 VOICE POLYPHONIC DUAL MODULE", (int)(60 + nw), 24, 400, 12, juce::Justification::left);
-        g.drawText("BINAURAL ANALOG-HYBRID SYNTHESIZER", (int)(60 + nw), 37, 400, 12, juce::Justification::left);
+        g.drawText(PANEL_TAGLINE, (int)(64 + nw), 33, 420, 14, juce::Justification::left);
     }
     if (tag.isValid()) {
         float th = 15.0f, tw = th * (float)tag.getWidth() / (float)tag.getHeight();
@@ -884,16 +891,16 @@ void Panel::paintFace(juce::Graphics &g)
             g.setColour(C_PRINT); g.drawText(b.title, lab, juce::Justification::centred);
         }
     }
-    /* the lower box's dividers (LFO 1 | PITCH / VCF | VCA) */
-    for (float x : { 1360.0f, 1676.0f }) {
-        g.setColour(Colour(0xa0000000)); g.drawLine(x, 600, x, 848, 1.4f);
-        g.setColour(Colour(0x16ffffff)); g.drawLine(x + 1.2f, 600, x + 1.2f, 848, 0.7f);
-    }
-    /* the MIXER's split under VOLUME, the CONTROL box's rule under the menus */
-    g.setColour(Colour(0xa0000000)); g.drawLine(48, 228, 308, 228, 1.2f); g.drawLine(178, 240, 178, 626, 1.2f);
-    g.setColour(Colour(0x16ffffff)); g.drawLine(48, 229.2f, 308, 229.2f, 0.7f); g.drawLine(179.2f, 240, 179.2f, 626, 0.7f);
-    g.setColour(Colour(0xa0000000)); g.drawLine(360, 622, 1032, 622, 1.2f);
-    g.setColour(Colour(0x16ffffff)); g.drawLine(360, 623.2f, 1032, 623.2f, 0.7f);
+    /* the dividers: LFO 1 | ENV 1 | ENV 2; OSC 1 | OSC 2; the desk's display | pages, its banks below */
+    auto rule = [&g](float x0, float y0, float x1, float y1) {
+        g.setColour(Colour(0xa0000000)); g.drawLine(x0, y0, x1, y1, 1.3f);
+        g.setColour(Colour(0x16ffffff)); g.drawLine(x0 + (x0 == x1 ? 1.2f : 0.0f), y0 + (y0 == y1 ? 1.2f : 0.0f), x1 + (x0 == x1 ? 1.2f : 0.0f), y1 + (y0 == y1 ? 1.2f : 0.0f), 0.7f);
+    };
+    rule(1370, 470, 1370, 720); rule(1690, 470, 1690, 720);
+    rule(306, 96, 306, 280);
+    rule(744, 466, 744, 760);
+    rule(52, 782, 1036, 782); rule(780, 800, 780, 940);
+    rule(1376, 800, 1376, 944); rule(1640, 800, 1640, 944);
     g.drawImage(ud_art::dust(W, H, 2.0f, 0xD0A1u), juce::Rectangle<float>(0, 0, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
     /* the fader slots and their scales */
     for (auto *f : faders) {
@@ -1051,7 +1058,7 @@ UdEditor::UdEditor(UdProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     ready = true;
     setSize((int)std::lround(ud_ui::Panel::W * s), (int)std::lround(ud_ui::Panel::H * s));
     addAndMakeVisible(help);
-    help.place(0.31f, 0.03f, 0.013f);
+    help.place(0.35f, 0.036f, 0.013f);   /* (right of PHONE) */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
@@ -1064,7 +1071,7 @@ UdEditor::~UdEditor() { UdProcessor::rememberScale(proc.uiScale.load()); }
 
 void UdEditor::resized()
 {
-    help.place(0.31f, 0.03f, 0.013f);
+    help.place(0.35f, 0.036f, 0.013f);   /* (right of PHONE) */
     float s = (float)getWidth() / (float)ud_ui::Panel::W;
     zoom.resized();                          /* (the panel's scale, or the zoomed box's) */
     if (ready) proc.uiScale.store(s);

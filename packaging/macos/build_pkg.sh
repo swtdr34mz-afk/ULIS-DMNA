@@ -45,9 +45,13 @@ component() {
     codesign --force --deep -s "${CODESIGN_IDENTITY:--}" "$work/root-$id/$name"
 
     # an older copy is taken away first, so no file of it stays inside the new bundle
+    # (and the copies under the plugin's former names, PKG_OLD_NAMES: two plugins with one ID confuse the hosts)
+    local olds="" o
+    for o in ${PKG_OLD_NAMES:-}; do olds="$olds
+[ -n \"\$2\" ] && [ -d \"\$2/$o.${name##*.}\" ] && rm -rf \"\$2/$o.${name##*.}\""; done
     cat > "$work/scripts-$id/preinstall" <<EOF
 #!/bin/sh
-[ -n "\$2" ] && [ -d "\$2/$name" ] && rm -rf "\$2/$name"
+[ -n "\$2" ] && [ -d "\$2/$name" ] && rm -rf "\$2/$name"$olds
 exit 0
 EOF
     # a new AU shows up in the hosts without a restart of the Mac

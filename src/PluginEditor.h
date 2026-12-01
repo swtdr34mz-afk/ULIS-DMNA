@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (ULIS-DMNA) */
-/* ULIS-DMNA's panel, laid out as the DMNO ON's: the MIXER and TEMPO on the left, CONTROL in the middle (the VFD, its
- * encoders A..D, the menus, the red module buttons, PLAY MODE, the arpeggiator), the synth on the right (OSC 1, OSC 2,
- * MOD, VCF, LFO 1, ENV 1 and ENV 2 on faders). One set of controls for both modules: the red buttons choose which one
- * they play with. All of it in black leather with red saddle stitching. Drawn at 2000 x 900, scaled to the window. */
+/* HERRIN's panel: the sound's way from left to right along the top (OSC, MOD, INPUT, VCF, MIXER), below it the desk
+ * one plays from (the VFD, its encoders A..D, the pages, the red module buttons, the banks, the tempo), LFO 1, ENV 1 and
+ * ENV 2 on faders, and PLAY (the play modes, MANUAL, HOLD, the arpeggiator). One set of controls for both modules: the red buttons choose which one
+ * they play with. All of it in black leather with red saddle stitching. Drawn at 2000 x 1000, scaled to the window. */
 #pragma once
 #include "TipsText.h"
 #include <atomic>
@@ -183,7 +183,7 @@ public:
     juce::uint32 touchedAt = 0, blinkPhase = 0;
     juce::Colour red{ 0xffff2a1e }, vfd{ 0xff5ff6d6 }, print{ 0xffe9e6df };
     std::vector<double> taps;
-    static constexpr int W = 2000, H = 900;
+    static constexpr int W = 2000, H = 1000;
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
     std::vector<szoom::Section> zoomSections() const;
 private:

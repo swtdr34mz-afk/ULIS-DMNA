@@ -853,9 +853,11 @@ void Panel::paintFace(juce::Graphics &g)
         juce::GlyphArrangement ga;
         ga.addLineOfText(nameF, PANEL_NAME, 38.0f, 53.0f);
         juce::Path np; ga.createPath(np);
-        g.setColour(Colour(0x8cffffff)); g.fillPath(np, juce::AffineTransform::translation(0.0f, 1.5f));   /* (the lit lower lip) */
-        g.setColour(Colour(0xe0000000)); g.fillPath(np, juce::AffineTransform::translation(0.0f, -1.0f));  /* (the shaded upper wall) */
-        g.setColour(Colour(0xff26221f)); g.fillPath(np);                                                    /* (the pressed floor, polished) */
+        g.setColour(Colour(0x40ffffff)); g.fillPath(np, juce::AffineTransform::translation(0.0f, 1.6f));   /* (the lit lower lip) */
+        g.setColour(Colour(0xf0000000)); g.fillPath(np, juce::AffineTransform::translation(0.0f, -1.1f));  /* (the shaded upper wall) */
+        /* the foil in the press: a light ink, a little worn and catching the lamp from the top left */
+        g.setGradientFill(juce::ColourGradient(C_PRINT, 36.0f, 20.0f, C_PRINT.withMultipliedBrightness(0.78f), 300.0f, 60.0f, false));
+        g.fillPath(np);
         float nw = juce::GlyphArrangement::getStringWidth(nameF, PANEL_NAME);
         g.setFont(F.heading(10.5f));
         g.setColour(C_DIM);

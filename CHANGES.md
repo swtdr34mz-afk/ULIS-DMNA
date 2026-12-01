@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.5.1
+- The name on the panel is easy to read now: HERRIN is still pressed into the leather, but filled with light ink.
+
 ## 0.5.0
 - ULIS-DMNA is now called HERRIN. Your projects open as before (same plugin ID, same automation), and your own presets and settings move over by themselves. On Windows you can delete the old ULIS-DMNA.vst3 folder; the Mac installer removes the old copy itself.
 - A new panel layout: the sound runs left to right along the top (OSC, MOD, INPUT, VCF, MIXER); below, the control desk with display, pages, banks and tempo, next to LFO/ENV and PLAY (play modes and arpeggiator).

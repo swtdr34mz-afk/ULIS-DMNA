@@ -225,7 +225,7 @@ void Fader::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetai
 /* ----------------------------------------------------------------------------------- toggle --- */
 /* the print's size: the panel's small legends up by a third, the larger ones a little (the panel is mostly shown at
  * well under its own size, where the old 7 to 10 point print was a few pixels high) */
-static float printSize(float s) { return s < 12.0f ? juce::jmin(13.0f, s * 1.32f) : s * 1.1f; }
+static float printSize(float s) { return s < 12.0f ? juce::jmin(15.5f, s * 1.5f) : s * 1.2f; }   /* (readable on a 1080p screen, ~86 %) */
 
 Toggle::Toggle(Panel &p, std::function<int()> t, int n, bool v) : Control(p, std::move(t), {}), positions(n), vertical(v) {}
 void Toggle::paint(juce::Graphics &g)
@@ -737,7 +737,7 @@ void Panel::build()
     {
         auto *t1 = toggle(M_(MP_OSC_TGT), 1150, 430, 3, false, { "1", "BOTH", "2" });
         (void)t1;
-        text(1088, 406, "OSC:", 9.5f, 0);
+        text(1080, 406, "OSC:", 8.5f, 0);
         led([this] { return (int)std::lround(proc.value(mp(MP_OSC_TGT))) != TG_2 ? 1.0f : 0.0f; }, 1104, 430, 2.6f);
         led([this] { return (int)std::lround(proc.value(mp(MP_OSC_TGT))) != TG_1 ? 1.0f : 0.0f; }, 1196, 430, 2.6f);
         toggle(M_(MP_WM_SRC), 1302, 430, 3, false, { "MAN", "ENV1", "LFO1" });
@@ -971,7 +971,17 @@ void Panel::paintFace(juce::Graphics &g)
         if (t.s.isEmpty()) continue;
         /* (printed larger than set: readable at the window's usual size; the small print most of all) */
         const float sz = printSize(t.size);
-        g.setFont(t.size >= 12.0f ? F.heading(sz) : F.label(sz));
+        auto font = t.size >= 12.0f ? F.heading(sz) : F.label(sz);
+        if (t.just == 1) {
+            /* a centred label as wide as the room to its neighbours on its line: a long one a little narrower */
+            float room = 160.0f;
+            for (auto &o : texts)
+                if (&o != &t && o.just == 1 && !o.s.isEmpty() && std::abs(o.at.y - t.at.y) < 5.0f) room = juce::jmin(room, std::abs(o.at.x - t.at.x));
+            room -= 6.0f;
+            const float w = juce::GlyphArrangement::getStringWidth(font, t.s);
+            if (w > room && room > 10.0f) font = font.withHorizontalScale(juce::jmax(0.7f, room / w));
+        }
+        g.setFont(font);
         auto just = t.just == 1 ? juce::Justification::centred : t.just == 2 ? juce::Justification::centredRight : juce::Justification::centredLeft;
         juce::Rectangle<float> r = t.just == 1 ? juce::Rectangle<float>(t.at.x - 80, t.at.y - 10, 160, 20)
                                  : t.just == 2 ? juce::Rectangle<float>(t.at.x - 160, t.at.y - 10, 160, 20) : juce::Rectangle<float>(t.at.x, t.at.y - 10, 160, 20);

@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.4
 - New: save your own sounds. SAVE (next to PREV / NEXT) asks for a name and puts the sound into your user presets; right-click the display for "Save current sound..." and "Open preset folder". (Thanks marcellix for the report!)
 
 ## 0.5.3

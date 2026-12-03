@@ -486,6 +486,9 @@ void Panel::presetMenu()
 {
     juce::PopupMenu m;
     int cur = proc.getCurrentProgram();
+    m.addItem(10001, "SAVE CURRENT SOUND...");
+    m.addItem(10002, "OPEN PRESET FOLDER");
+    m.addSeparator();
     m.addSectionHeader("PRESETS");
     for (int b = 0; b * 8 < UD_NPRESETS; b++) {
         juce::PopupMenu sub;
@@ -506,11 +509,38 @@ void Panel::presetMenu()
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&display).withMinimumWidth(260),
                     [this](int r) {
                         if (r <= 0) return;
+                        if (r == 10001) { saveDialog(); return; }
+                        if (r == 10002) { auto f = UdProcessor::presetFolder(); f.createDirectory(); f.startAsProcess(); return; }
                         proc.setCurrentProgram(r - 1);
                         lastTouched = -1;
                         display.repaint();
                         repaint();
                     });
+}
+
+/* SAVE: the sound as it is now, under a name (the current one offered), into the user presets; the same name again
+   replaces it. (Asynchronous: hosts like Ableton and Cubase do not allow a window that blocks them) */
+void Panel::saveDialog()
+{
+    int cur = proc.getCurrentProgram();
+    juce::String name = cur < UD_NPRESETS ? juce::String(UD_PRESETS[cur].name)
+                      : (cur - UD_NPRESETS < (int)proc.userPresets.size() ? proc.userPresets[(size_t)(cur - UD_NPRESETS)].name : juce::String("MY SOUND"));
+    auto *w = new juce::AlertWindow("SAVE", "A name for this sound (up to 20 letters). The same name again replaces it.", juce::MessageBoxIconType::NoIcon, this);
+    w->addTextEditor("name", name);
+    if (auto *t = w->getTextEditor("name")) t->setInputRestrictions(20);
+    w->addButton("SAVE", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("CANCEL", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<Panel> safe(this);
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe, w](int r) {
+        if (r != 1 || safe == nullptr) return;
+        if (safe->proc.savePreset(w->getTextEditorContents("name")) < 0) {
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "SAVE", "Could not save: the name is empty or the folder is not writable.");
+            return;
+        }
+        safe->lastTouched = -1;
+        safe->display.repaint();
+        safe->repaint();
+    }), true);
 }
 
 static juce::Rectangle<int> nameArea(const juce::Component &c) { return { c.getWidth() - 270, 10, 260, 40 }; }
@@ -681,10 +711,12 @@ void Panel::build()
         text(x - 40, 688, enc[i], 10.0f, 0);
     }
     /* PREV / NEXT: beside the encoders, under the preset's name */
-    button(Button::GREY, "PREV", 618, 708, 58, 50, [this] { stepPreset(-1); })->hasLed = false;
-    button(Button::GREY, "NEXT", 684, 708, 58, 50, [this] { stepPreset(1); })->hasLed = false;
-    text(618, 674, "PREV", 11.0f, 1);
-    text(684, 674, "NEXT", 11.0f, 1);
+    button(Button::GREY, "PREV", 594, 708, 46, 50, [this] { stepPreset(-1); })->hasLed = false;
+    button(Button::GREY, "NEXT", 644, 708, 46, 50, [this] { stepPreset(1); })->hasLed = false;
+    button(Button::GREY, "SAVE", 694, 708, 46, 50, [this] { saveDialog(); })->hasLed = false;
+    text(594, 674, "PREV", 11.0f, 1);
+    text(644, 674, "NEXT", 11.0f, 1);
+    text(694, 674, "SAVE", 11.0f, 1);
     /* the pages: two columns beside the display, SHIFT the last */
     const char *menus[5] = { "PERF/PATCH", "VOICE/VCF", "MOD", "ARP/SEQ", "FX/EQ" };
     for (int i = 0; i < 6; i++) {

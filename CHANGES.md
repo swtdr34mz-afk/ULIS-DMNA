@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New: save your own sounds. SAVE (next to PREV / NEXT) asks for a name and puts the sound into your user presets; right-click the display for "Save current sound..." and "Open preset folder". (Thanks marcellix for the report!)
 
 ## 0.5.3
 - Fix: the window opens at the size you left it at again. The screen check from the last update shrank it too eagerly; now it only steps in when the window really would not fit on your screen. (Thanks Mywpmusic for the report!)

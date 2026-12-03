@@ -178,7 +178,8 @@ public:
     int slotParam(const Slot &s) const;       /* the parameter a slot moves now (-1: none) */
     void encoder(int which, int steps, float fine);
     void stepPreset(int d);                   /* PREV / NEXT */
-    void presetMenu();                        /* every preset in a menu, by bank */
+    void presetMenu();
+    void saveDialog();                        /* every preset in a menu, by bank */
     int lastTouched = -1;
     juce::uint32 touchedAt = 0, blinkPhase = 0;
     juce::Colour red{ 0xffff2a1e }, vfd{ 0xff5ff6d6 }, print{ 0xffe9e6df };

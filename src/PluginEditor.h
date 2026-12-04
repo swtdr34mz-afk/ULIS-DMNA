@@ -169,6 +169,7 @@ public:
     ~Panel() override;
     void paint(juce::Graphics &) override;
     void touched(int index);
+    swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
     UdProcessor &proc;
     int sel() const { return (int)std::lround(proc.value(P_SELECT)); }
     int mp(int p) const { return PP(sel(), p); }

@@ -1067,6 +1067,7 @@ std::vector<szoom::Section> Panel::zoomSections() const
 
 void Panel::timerCallback()
 {
+    if (int p = watch.poll(proc); p >= 0 && p < UD_NPARAM) touched(p);
     blinkPhase++;
     for (auto *c : controls) if (c->changed()) c->repaint();
     for (auto *b : buttons) b->repaint();

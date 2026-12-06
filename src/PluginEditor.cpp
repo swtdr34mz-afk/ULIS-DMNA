@@ -327,7 +327,7 @@ void Display::paint(juce::Graphics &g)
     g.setColour(c.withAlpha(0.85f)); g.fillRoundedRectangle(tag.reduced(0, 1), 3.0f);
     g.setColour(Colour(0xff031210)); g.drawText(mod, tag, juce::Justification::centred);
     top.removeFromLeft(10);
-    int prog = P.getCurrentProgram();
+    int prog = P.currentPatch();
     juce::String pr = juce::String(prog + 1).paddedLeft('0', 3) + ":" + P.getProgramName(prog);
     g.setFont(F.vfd(15.0f));
     ud_art::glowText(g, juce::String(MENUS[panel.menu]) + "  " + page.title + "  " + juce::String(pg + 1) + "/" + juce::String((int)pages.size()),
@@ -455,7 +455,7 @@ void Panel::encoder(int which, int steps, float fine)
     const Page &p = pg[(size_t)juce::jlimit(0, (int)pg.size() - 1, page[menu])];
     const Slot &s = which == 1 ? p.b : which == 2 ? p.c : p.d;
     if (s.kind == Slot::PROGRAM) {
-        if (steps) { int n = proc.getNumPrograms(); proc.setCurrentProgram(((proc.getCurrentProgram() + steps) % n + n) % n); lastTouched = -1; }
+        if (steps) { int n = proc.numPatches(); proc.loadPatch(((proc.currentPatch() + steps) % n + n) % n); lastTouched = -1; }
         return;
     }
     int i = slotParam(s);
@@ -472,9 +472,9 @@ void Panel::encoder(int which, int steps, float fine)
 /* ------------------------------------------------------------------------------- the presets --- */
 void Panel::stepPreset(int d)
 {
-    int n = proc.getNumPrograms();
+    int n = proc.numPatches();
     if (n <= 0) return;
-    proc.setCurrentProgram(((proc.getCurrentProgram() + d) % n + n) % n);
+    proc.loadPatch(((proc.currentPatch() + d) % n + n) % n);
     lastTouched = -1;
     display.repaint();
     repaint();
@@ -485,7 +485,7 @@ void Panel::stepPreset(int d)
 void Panel::presetMenu()
 {
     juce::PopupMenu m;
-    int cur = proc.getCurrentProgram();
+    int cur = proc.currentPatch();
     m.addItem(10001, "SAVE CURRENT SOUND...");
     m.addItem(10002, "OPEN PRESET FOLDER");
     m.addSeparator();
@@ -511,7 +511,7 @@ void Panel::presetMenu()
                         if (r <= 0) return;
                         if (r == 10001) { saveDialog(); return; }
                         if (r == 10002) { auto f = UdProcessor::presetFolder(); f.createDirectory(); f.startAsProcess(); return; }
-                        proc.setCurrentProgram(r - 1);
+                        proc.loadPatch(r - 1);
                         lastTouched = -1;
                         display.repaint();
                         repaint();
@@ -522,7 +522,7 @@ void Panel::presetMenu()
    replaces it. (Asynchronous: hosts like Ableton and Cubase do not allow a window that blocks them) */
 void Panel::saveDialog()
 {
-    int cur = proc.getCurrentProgram();
+    int cur = proc.currentPatch();
     juce::String name = cur < UD_NPRESETS ? juce::String(UD_PRESETS[cur].name)
                       : (cur - UD_NPRESETS < (int)proc.userPresets.size() ? proc.userPresets[(size_t)(cur - UD_NPRESETS)].name : juce::String("MY SOUND"));
     auto *w = new juce::AlertWindow("SAVE", "A name for this sound (up to 20 letters). The same name again replaces it.", juce::MessageBoxIconType::NoIcon, this);
@@ -747,12 +747,12 @@ void Panel::build()
     for (int i = 0; i < 8; i++) {
         float x = 280.0f + 58.0f * (float)i;
         auto *b = button(Button::GREY, juce::String(i + 1).toRawUTF8(), x, 860, 54, 60, [this, i] {
-            int n = proc.getNumPrograms(), cur = proc.getCurrentProgram();
+            int n = proc.numPatches(), cur = proc.currentPatch();
             int target = shift ? i * 8 + cur % 8 : (cur / 8) * 8 + i;
-            if (target < n) proc.setCurrentProgram(target);
+            if (target < n) proc.loadPatch(target);
             shift = false; lastTouched = -1; repaint();
         });
-        b->lit = [this, i] { int c = proc.getCurrentProgram(); return shift ? c / 8 == i : c % 8 == i; };
+        b->lit = [this, i] { int c = proc.currentPatch(); return shift ? c / 8 == i : c % 8 == i; };
         text(x, 816, juce::String(i + 1), 11.0f, 1);
         text(x, 906, "BANK " + juce::String::charToString((juce::juce_wchar)('A' + i)), 8.5f, 1);
     }

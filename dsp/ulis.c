@@ -454,7 +454,12 @@ static void voices_off(ud_t *u, int m, int note)
         for (int i = 0; i < NV; i++) if (P->v[i].gate && P->v[i].note == note) voice_stop(u, m, i);
         return;
     }
-    int was_last = P->nheld > 0 && P->held[P->nheld - 1] == note;
+    int was_last = P->nheld > 0 && P->held[P->nheld - 1] == note, found = 0;
+    for (int i = 0; i < P->nheld; i++) if (P->held[i] == note) found = 1;
+    if (!found) {                           /* (a key held since before the patch went mono: its poly voice ends) */
+        for (int i = 0; i < NV; i++) if (P->v[i].gate && P->v[i].note == note) voice_stop(u, m, i);
+        return;
+    }
     for (int i = 0; i < P->nheld; i++) if (P->held[i] == note) { memmove(&P->held[i], &P->held[i + 1], sizeof(int) * (size_t)(P->nheld - i - 1)); memmove(&P->hvel[i], &P->hvel[i + 1], sizeof(float) * (size_t)(P->nheld - i - 1)); P->nheld--; break; }
     if (!was_last) return;
     if (P->nheld > 0) mono_play(u, m, P->held[P->nheld - 1], P->hvel[P->nheld - 1], vm == VM_SOLO);
@@ -499,6 +504,7 @@ static void part_key_off(ud_t *u, int m, int note)
         if (hold) { if (part_keys_down(u, m) == 0) P->alatch_fresh = 1; return; }
         for (int i = 0; i < P->nan; i++) if (P->an[i] == note) { memmove(&P->an[i], &P->an[i + 1], sizeof(int) * (size_t)(P->nan - i - 1)); memmove(&P->avel[i], &P->avel[i + 1], sizeof(float) * (size_t)(P->nan - i - 1)); P->nan--; break; }
         if (P->nan == 0) { arp_release_sounding(u, m); P->arunning = 0; }
+        voices_off(u, m, note);                /* (a voice the key started before the patch switched the arp on) */
         return;
     }
     if (hold) { P->hold[note & 127] = 1; return; }
@@ -608,6 +614,13 @@ void ud_note_off(ud_t *u, int note)
     if (u->nkeys > 0) u->nkeys--;
     if (u->sus) { u->sustained[note] = 1; return; }
     release_key(u, note);
+    /* the last key up: a voice still gated ends too - one started under the patch before a patch change (CASCADE ->
+       SINGLE, poly -> mono ...), which the new patch's key-up does not reach; HOLD keeps its notes */
+    if (u->nkeys == 0)
+        for (int m = 0; m < 2; m++) {
+            if (u->p[PP(m, MP_A_HOLD)] > 0.5f) continue;
+            for (int i = 0; i < NV; i++) if (u->part[m].v[i].gate) voice_stop(u, m, i);
+        }
 }
 void ud_sustain(ud_t *u, int on)
 {

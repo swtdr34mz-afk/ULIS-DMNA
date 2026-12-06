@@ -31,9 +31,16 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 12.0; }
 
-    int getNumPrograms() override { return UD_NPRESETS + (int)userPresets.size(); }
-    int getCurrentProgram() override { return program; }
+    /* the host sees the factory patches only: its program list keeps its length when the user writes a patch
+       (a longer list than the host knows made it pull the patch back to the last factory one) */
+    int getNumPrograms() override { return UD_NPRESETS; }
+    int getCurrentProgram() override { return program < UD_NPRESETS ? program : hostProgram; }
     void setCurrentProgram(int index) override;
+    /* all patches, the user's too (the panel's list) */
+    int numPatches() const { return UD_NPRESETS + (int)userPresets.size(); }
+    int currentPatch() const { return program; }
+    juce::String patchName(int index) { return getProgramName(index); }
+    void loadPatch(int index);
     const juce::String getProgramName(int index) override;
     void changeProgramName(int, const juce::String &) override {}
 
@@ -74,7 +81,7 @@ private:
     std::vector<juce::RangedAudioParameter *> params;
     std::vector<std::atomic<float> *> raw;
     float sent[UD_NPARAM];
-    int program = 0;
+    int program = 0, hostProgram = 0;
     juce::CriticalSection stateLock;
     std::shared_ptr<void> ui;   /* (the panel's art, held while the plugin is loaded: see UiResources) */
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();

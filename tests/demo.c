@@ -173,6 +173,25 @@ int main(void)
         check(!bad, "fuzz: 300 random patches, nothing runs away");
     }
     free(l); free(r);
+    /* the amp envelope's RELEASE all the way up: the note still sounds a second after the key (a release cut short
+       was a bug in SUPER GEMEIN - this keeps it from coming back) */
+    {
+        ud_t *w = ud_new(SR);
+        float v[UD_NPARAM]; ud_preset_values(0, v);
+        for (int p = 0; p < UD_NPARAM; p++) ud_param(w, p, v[p]);
+        for (int m = 0; m < 2; m++) {
+            int b = m ? P_PART2 : P_PART1;
+            ud_param(w, b + MP_VCA_SRC, (float)VS_ENV2); ud_param(w, b + MP_E2_S, 1.0f); ud_param(w, b + MP_E2_R, 1.0f);
+        }
+        static float l[SR], r[SR];
+        ud_render(w, 0, 0, l, r, SR / 10); ud_note_on(w, 60, 0.8f); ud_render(w, 0, 0, l, r, SR / 2); ud_note_off(w, 60);
+        ud_render(w, 0, 0, l, r, SR); ud_render(w, 0, 0, l, r, SR / 10);
+        double s2 = 0; for (int k = 0; k < SR / 10; k++) s2 += l[k] * l[k] + r[k] * r[k];
+        double rms = sqrt(s2 / (SR / 5));
+        char what[100]; snprintf(what, sizeof what, "ENV 2 (VCA) RELEASE at max: still %.4f rms a second after the key", rms);
+        check(rms > 0.001, what);
+        ud_free(w);
+    }
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }

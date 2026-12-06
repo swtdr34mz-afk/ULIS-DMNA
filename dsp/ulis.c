@@ -213,6 +213,9 @@ struct ud {
     int host_playing;
     fx_t *fx;
     fx_params_t fxp;
+    unsigned char kcount[128];   /* how often a key is down: a DAW may start a note again before ending it */
+    unsigned kagain[128];   /* when it came again (the old note-off follows at once, in a DAW) */
+    unsigned keyclock;
 };
 
 /* ------------------------------------------------------------------ parameters --- */
@@ -563,11 +566,12 @@ static void arp_tick(ud_t *u, int m)
 }
 
 /* ------------------------------------------------------------------- the play modes --- */
-void ud_note_on(ud_t *u, int note, float vel)
+static void ud_note_off_k(ud_t *u, int note);
+static void ud_note_on_k(ud_t *u, int note, float vel)
 {
     if (note < 0 || note > 127) return;
-    if (vel <= 0.0f) { ud_note_off(u, note); return; }
-    if (u->route[note].mask) { u->sustained[note] = 0; ud_note_off(u, note); }
+    if (vel <= 0.0f) { ud_note_off_k(u, note); return; }
+    if (u->route[note].mask) { u->sustained[note] = 0; ud_note_off_k(u, note); }
     u->sustained[note] = 0;
     int pm = (int)u->p[P_PLAYMODE];
     uint8_t mask = 1;
@@ -607,7 +611,7 @@ static void release_key(ud_t *u, int note)
     if (r.mask & 1) part_key_off(u, 0, r.note[0]);
     if (r.mask & 2) part_key_off(u, 1, r.note[1]);
 }
-void ud_note_off(ud_t *u, int note)
+static void ud_note_off_k(ud_t *u, int note)
 {
     if (note < 0 || note > 127 || !u->route[note].mask) return;
     if (u->sustained[note]) return;
@@ -629,6 +633,7 @@ void ud_sustain(ud_t *u, int on)
 }
 void ud_all_off(ud_t *u)
 {
+    memset(u->kcount, 0, sizeof u->kcount);
     u->sus = 0;
     memset(u->sustained, 0, sizeof u->sustained);
     memset(u->route, 0, sizeof u->route);
@@ -1027,6 +1032,7 @@ static float lfo2_tick(ud_t *u, part_t *P, int m, float bpm)
 
 void ud_render(ud_t *u, const float *in_l, const float *in_r, float *outl, float *outr, int n)
 {
+    u->keyclock += (unsigned)n;
     float sr = u->sr;
     float bpm = u->host_bpm > 0.0f ? u->host_bpm : uc_tempo(u->p[P_TEMPO]);
     /* the shared effects' settings (once a block) */
@@ -1133,3 +1139,23 @@ float ud_lfo(const ud_t *u, int part, int which)
     return v ? v->lval[0] : 0.0f;
 }
 float ud_level(const ud_t *u, int part) { return u->part[part & 1].meter; }
+
+/* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old note-off): the key
+   counts twice, and the old note-off does not cut the new note (in the arpeggio or a voice) */
+void ud_note_on(ud_t *u, int note, float vel)
+{
+    if (vel <= 0.0f) { ud_note_off(u, note); return; }
+    if (note < 0 || note > 127) { ud_note_on_k(u, note, vel); return; }
+    int k_ = (note);
+    if (u->kcount[k_] > 0) u->kagain[k_] = u->keyclock;
+    if (u->kcount[k_] < 255) u->kcount[k_]++;
+    ud_note_on_k(u, note, vel);
+}
+void ud_note_off(ud_t *u, int note)
+{
+    if (note < 0 || note > 127) { ud_note_off_k(u, note); return; }
+    int k_ = (note);
+    if (u->kcount[k_] > 1 && u->keyclock - u->kagain[k_] < 1024u) { u->kcount[k_]--; return; }
+    u->kcount[k_] = 0;
+    ud_note_off_k(u, note);
+}

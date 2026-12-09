@@ -152,16 +152,19 @@ void UdProcessor::setValue(int i, float v)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void UdProcessor::handleMidi(const juce::MidiMessage &m)
 {
-    if (m.isNoteOn()) { ud_note_on(engine, m.getNoteNumber(), m.getFloatVelocity()); midiActivity.store(1); }
+    const int ch = m.getChannel();
+    ud_mpe(engine, mpeOn.load() ? 1 : 0);
+    if (m.isNoteOn()) { ud_note_on_ch(engine, m.getNoteNumber(), m.getFloatVelocity(), ch); midiActivity.store(1); }
     else if (m.isNoteOff()) ud_note_off(engine, m.getNoteNumber());
-    else if (m.isPitchWheel()) ud_bend(engine, (float)(m.getPitchWheelValue() - 8192) / 8192.0f);
-    else if (m.isChannelPressure()) ud_pressure(engine, (float)m.getChannelPressureValue() / 127.0f);
+    else if (m.isPitchWheel()) ud_bend_ch(engine, (float)(m.getPitchWheelValue() - 8192) / 8192.0f, ch);
+    else if (m.isChannelPressure()) ud_pressure_ch(engine, (float)m.getChannelPressureValue() / 127.0f, ch);
     else if (m.isAftertouch()) ud_pressure(engine, (float)m.getAfterTouchValue() / 127.0f);
     else if (m.isController()) {
         int cc = m.getControllerNumber(), v = m.getControllerValue();
         if (cc == 1) ud_modwheel(engine, (float)v / 127.0f);
         else if (cc == 11) ud_expression(engine, (float)v / 127.0f);
         else if (cc == 64) ud_sustain(engine, v >= 64);
+        else if (cc == 74 && mpeOn.load() && ch >= 2) ud_slide(engine, ch, (float)v / 127.0f);   /* (MPE slide: that note's) */
         else if (cc == 74) ud_brightness(engine, (float)v / 127.0f);   /* (around the CUTOFF knob: never holds it) */
         else if (cc == 120 || cc == 123) ud_all_off(engine);
     } else if (m.isAllNotesOff()) ud_all_off(engine);
@@ -320,6 +323,7 @@ void UdProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("hostProgram", hostProgram);
     xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("mpe", mpeOn.load());
     copyXmlToBinary(*xml, dest);
 }
 
@@ -328,6 +332,7 @@ void UdProcessor::setStateInformation(const void *data, int size)
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 0));
+    mpeOn.store(xml->getBoolAttribute("mpe", false));
     hostProgram = juce::jlimit(0, UD_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < UD_NPRESETS ? program : 0));
     if (program < UD_NPRESETS) hostProgram = program;
     /* a user patch: found by its name (the folder may have changed since) */

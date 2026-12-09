@@ -169,6 +169,15 @@ float ud_env(const ud_t *u, int part, int which);     /* the part's newest voice
 float ud_lfo(const ud_t *u, int part, int which);     /* the module's LFO 1 (its newest voice) or LFO 2 */
 float ud_level(const ud_t *u, int part);              /* the part's output level (a meter) */
 
+
+/* MPE: with it on, channels 2..16 are the notes' own - a note's bend (48 semitones), pressure and slide (CC 74) come
+   on its channel; channel 1 stays for everything */
+void ud_mpe(ud_t *u, int on);
+void ud_note_on_ch(ud_t *u, int note, float vel, int ch);   /* ch: 1..16 (0: none) */
+void ud_bend_ch(ud_t *u, float v, int ch);
+void ud_pressure_ch(ud_t *u, float v, int ch);
+void ud_slide(ud_t *u, int ch, float v);
+
 #ifdef __cplusplus
 }
 #endif

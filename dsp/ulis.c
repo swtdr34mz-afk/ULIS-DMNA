@@ -174,6 +174,8 @@ typedef struct {
     float out_l, out_r;
     float dlmod;
     uint32_t seed;
+    int ch;                              /* MPE: its channel; its own bend, pressure, slide (around 0) */
+    float mbend, mpress, mslide;
 } voice_t;
 
 typedef struct {
@@ -207,6 +209,8 @@ struct ud {
     int sus, sustained[128];
     int nkeys, rotate;
     float bendv, mw, at, cc74, expr, efol;
+    int mpe, note_ch;                    /* MPE on; the channel of the note being started */
+    float ch_bend[17], ch_press[17], ch_slide[17];   /* MPE: each channel's last (slide: around 0) */
     uint32_t seed;
     float host_bpm;
     double ppq;
@@ -384,6 +388,13 @@ static void voice_start(ud_t *u, int m, int idx, int note, float vel, int legato
     if (!was || uc_porta(p[MP_PORTA]) <= 0.0f) v->pitch = v->target;
     v->vel = vel;
     v->age = ++P->age;
+    {   /* MPE: a note on its own channel starts with that channel's bend, pressure and slide */
+        const int c_ = u->note_ch, own_ = u->mpe && c_ >= 2 && c_ <= 16;
+        v->ch = c_;
+        v->mbend = own_ ? u->ch_bend[c_] : 0.0f;
+        v->mpress = own_ ? u->ch_press[c_] : 0.0f;
+        v->mslide = own_ ? u->ch_slide[c_] : 0.0f;
+    }
     v->gate = 1;
     if (!legato) {
         float hold = uc_hold(p[MP_E1_H]);
@@ -857,7 +868,7 @@ static void voice_sample(ud_t *u, int m, voice_t *v, float in_l, float in_r, flo
     float e1o = (int)pc[MP_E1_MODE] == EM_INVERT ? -v->e1.lvl : v->e1.lvl;
     float src[NSRC];
     src[SRC_OFF] = 0; src[SRC_OSC2] = v->o2c[0]; src[SRC_LFO1] = v->lval[0]; src[SRC_LFO2] = P->l2raw;
-    src[SRC_ENV1] = e1o; src[SRC_ENV2] = v->e2.lvl; src[SRC_VEL] = v->vel; src[SRC_AT] = u->at; src[SRC_EXPR] = u->expr;
+    src[SRC_ENV1] = e1o; src[SRC_ENV2] = v->e2.lvl; src[SRC_VEL] = v->vel; src[SRC_AT] = u->mpe && v->ch >= 2 ? v->mpress : u->at; src[SRC_EXPR] = u->expr;
     src[SRC_EFOLLOW] = u->efol; src[SRC_NOTE] = ((float)v->note - 60.0f) / 48.0f;
     float dst[NDST];
     memset(dst, 0, sizeof dst);
@@ -916,7 +927,7 @@ static void voice_sample(ud_t *u, int m, voice_t *v, float in_l, float in_r, flo
     v->drift += (v->driftv * 24.0f - v->drift) * (1.0f / (0.3f * sr));
     float wander = var * clampf(v->drift, -1.5f, 1.5f) * 0.03f;
     /* the pitches (semitones) */
-    float bend = u->bendv * (float)BENDST[(int)pc[MP_BEND_PITCH]];
+    float bend = u->bendv * (float)BENDST[(int)pc[MP_BEND_PITCH]] + (u->mpe && v->ch >= 2 ? v->mbend * 48.0f : 0.0f);   /* (MPE: the note's own) */
     float base = v->pitch + v->uoff + 12.0f * ((float)(int)u->p[P_OCTAVE] - 2.0f) + uc_transpose(u->p[P_TRANSPOSE]) + bend;
     float vib = l2 * p[MP_L2_PITCH] * p[MP_L2_PITCH] * p[MP_L2_PITCH] * 12.0f;
     int tg = (int)pc[MP_OSC_TGT], to1 = tg != TG_2, to2 = tg != TG_1;
@@ -967,7 +978,7 @@ static void voice_sample(ud_t *u, int m, voice_t *v, float in_l, float in_r, flo
     float oct = log2f(uc_cutoff(p[MP_CUTOFF])) + envamt * e1o * velf * e1depth
                 + (fsrc == FS_LFO1 ? uc_bip2(p[MP_F_LFO]) * 4.0f * v->lval[0] : 0.0f)
                 + kt * (v->pitch + v->uoff - 60.0f) / 12.0f + u->bendv * uc_bip(p[MP_BEND_VCF]) * 3.0f
-                + l2 * p[MP_L2_VCF] * p[MP_L2_VCF] * 4.0f + dst[DST_CUTOFF] * 5.0f + (u->cc74 - 0.5f) * 6.0f
+                + l2 * p[MP_L2_VCF] * p[MP_L2_VCF] * 4.0f + dst[DST_CUTOFF] * 5.0f + (u->mpe && v->ch >= 2 ? v->mslide : u->cc74 - 0.5f) * 6.0f
                 + var * v->var[2] * 0.3f;
     float delta = uc_delta(p[MP_DELTA]) + dst[DST_DELTA] * 3.0f;
     q.cutA = fexp2(oct + 0.5f * delta);
@@ -1158,4 +1169,31 @@ void ud_note_off(ud_t *u, int note)
     if (u->kcount[k_] > 1 && u->keyclock - u->kagain[k_] < 1024u) { u->kcount[k_]--; return; }
     u->kcount[k_] = 0;
     ud_note_off_k(u, note);
+}
+
+/* ------------------------------------------------------------------------------------ MPE --- */
+void ud_mpe(ud_t *u, int on) { u->mpe = on ? 1 : 0; }
+void ud_note_on_ch(ud_t *u, int note, float vel, int ch)
+{
+    u->note_ch = ch >= 0 && ch <= 16 ? ch : 0;
+    ud_note_on(u, note, vel);
+    u->note_ch = 0;                      /* (what the arp starts later is nobody's channel) */
+}
+void ud_bend_ch(ud_t *u, float x, int ch)
+{
+    if (!u->mpe || ch < 2 || ch > 16) { ud_bend(u, x); return; }
+    u->ch_bend[ch] = x < -1 ? -1 : x > 1 ? 1 : x;
+    for (int k = 0; k < 2 * NV; k++) if (u->part[k / NV].v[k % NV].ch == ch) u->part[k / NV].v[k % NV].mbend = u->ch_bend[ch];
+}
+void ud_pressure_ch(ud_t *u, float x, int ch)
+{
+    if (!u->mpe || ch < 2 || ch > 16) { ud_pressure(u, x); return; }
+    u->ch_press[ch] = x < 0 ? 0 : x > 1 ? 1 : x;
+    for (int k = 0; k < 2 * NV; k++) if (u->part[k / NV].v[k % NV].ch == ch) u->part[k / NV].v[k % NV].mpress = u->ch_press[ch];
+}
+void ud_slide(ud_t *u, int ch, float x)
+{
+    if (!u->mpe || ch < 2 || ch > 16) return;
+    u->ch_slide[ch] = (x < 0 ? 0 : x > 1 ? 1 : x) - 0.5f;
+    for (int k = 0; k < 2 * NV; k++) if (u->part[k / NV].v[k % NV].ch == ch) u->part[k / NV].v[k % NV].mslide = u->ch_slide[ch];
 }

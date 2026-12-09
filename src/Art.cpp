@@ -341,14 +341,7 @@ Image knob(float d, juce::uint32 variant)
             juce::Graphics::ScopedSaveState ss(g);
             juce::Path cp; cp.addEllipse(top);
             g.reduceClipRegion(cp);
-            /* the plastic's fine matte grain: tiny light and dark specks, opaque colours (no see-through) */
-            Rng tx((juce::uint32)key * 7919u + variant * 31u);
-            for (int i = 0; i < (int)(rIn * rIn * 2.2f); i++) {
-                float px = top.getX() + tx.next() * top.getWidth(), py = top.getY() + tx.next() * top.getHeight();
-                float v = tb + tx.bi() * 3.5f;
-                g.setColour(Colour(clamp8(v), clamp8(v), clamp8(v + 1)));
-                g.fillRect(px, py, 0.34f, 0.34f);
-            }
+            /* the plastic: smooth satin, no grain (a speckled top read as the leather showing through) */
             /* the lamp in the top: a soft broad reflection at the top left, a faint second one off the dish's rim */
             float hx = cx - rIn * (0.42f - turn * 0.1f), hy = cy - rIn * 0.5f;
             juce::ColourGradient sheen(Colour(0x30ffffff), hx, hy, Colour(0x00ffffff), hx + rIn * 0.85f, hy + rIn * 0.6f, true);

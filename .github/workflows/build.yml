@@ -151,6 +151,7 @@ jobs:
           $o = "HERRIN-Windows"
           New-Item -ItemType Directory -Force $o | Out-Null
           Copy-Item -Recurse "$a/VST3/HERRIN.vst3" $o/
+          Copy-Item -Recurse "$a/CLAP/HERRIN.clap" $o/
           Copy-Item README.md $o/
           Compress-Archive -Path $o -DestinationPath HERRIN-Windows.zip
 
@@ -171,8 +172,8 @@ jobs:
           a="build/UlisDmna_artefacts/Release"
           o=HERRIN-macOS
           mkdir -p $o
-          cp -R "$a/VST3/HERRIN.vst3" "$a/AU/HERRIN.component" "$a/Standalone/HERRIN.app" $o/
-          for b in $o/*.vst3 $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
+          cp -R "$a/VST3/HERRIN.vst3" "$a/CLAP/HERRIN.clap" "$a/AU/HERRIN.component" "$a/Standalone/HERRIN.app" $o/
+          for b in $o/*.vst3 $o/*.clap $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
           lipo -info "$o/HERRIN.vst3/Contents/MacOS/HERRIN"
           cp README.md $o/
           ditto -c -k --sequesterRsrc --keepParent $o $o.zip
@@ -186,7 +187,7 @@ jobs:
           a="build/UlisDmna_artefacts/Release"
           o=HERRIN-Linux
           mkdir -p $o
-          cp -R "$a/VST3/HERRIN.vst3" "$a/LV2/HERRIN.lv2" "$a/Standalone/HERRIN" $o/
+          cp -R "$a/VST3/HERRIN.vst3" "$a/CLAP/HERRIN.clap" "$a/LV2/HERRIN.lv2" "$a/Standalone/HERRIN" $o/
           cp README.md $o/
           tar czf $o.tar.gz $o
 

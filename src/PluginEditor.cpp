@@ -206,6 +206,7 @@ void Fader::paint(juce::Graphics &g)
     auto t = track();
     float y = t.getBottom() - norm(index(), value()) * t.getHeight();
     auto cap = ud_art::faderCap(variant + (juce::uint32)getX());
+    g.setOpacity(1.0f);
     g.drawImage(cap, juce::Rectangle<float>(t.getCentreX() - 22.0f, y - 18.0f + 1.0f, 44.0f, 36.0f), juce::RectanglePlacement::stretchToFit);
 }
 void Fader::mouseDown(const juce::MouseEvent &e) { if (hostMenu(e)) return; startV = value(); begin(); }
@@ -865,6 +866,7 @@ void Panel::paintKnobBody(juce::Graphics &g, Knob &k)
     float d = k.diameter, cx = b.getCentreX(), cy = b.getCentreY() - 2.0f;
     auto img = ud_art::knob(d, hashOf(k.label, k.getX(), k.getY()));
     float size = d + 28.0f;   /* (the image is 3x: drawn into its place) */
+    g.setOpacity(1.0f);       /* (drawImage takes the last colour's alpha: a translucent one let the leather through) */
     g.drawImage(img, juce::Rectangle<float>(cx - size * 0.5f, cy - size * 0.5f + 2.0f, size, size), juce::RectanglePlacement::stretchToFit);
 }
 
@@ -1007,6 +1009,7 @@ void Panel::paintFace(juce::Graphics &g)
     for (auto *e : encoders) {
         auto b = e->getBounds().toFloat();
         float d = e->diameter, size = d + 28.0f;
+        g.setOpacity(1.0f);
         g.drawImage(ud_art::knob(d, hashOf("enc", e->getX(), e->getY())),
                     juce::Rectangle<float>(b.getCentreX() - size * 0.5f, b.getCentreY() - 2.0f - size * 0.5f + 2.0f, size, size), juce::RectanglePlacement::stretchToFit);
     }
@@ -1049,6 +1052,7 @@ void Panel::paint(juce::Graphics &g)
         fg.addTransform(juce::AffineTransform::scale(2.0f));
         paintFace(fg);
     }
+    g.setOpacity(1.0f);
     g.drawImage(face, juce::Rectangle<float>(0, 0, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
     /* (the section zoom: the shown section drawn again, sharp at its size) */
     sharp.draw(g, g.getInternalContext().getPhysicalPixelScaleFactor(), 2.0f, [this](juce::Graphics &zg, float) { paintFace(zg); });

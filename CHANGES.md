@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.18
 - Fix: the ping-pong delay sits as loud on the right as on the left (it leaned to the left)
 
 ## 0.5.17

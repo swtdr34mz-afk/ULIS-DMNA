@@ -228,7 +228,7 @@ static const ud_set_t S_DUNGEON[] = {        /* a sine drone under the keys, a d
     A(MP_CUTOFF, 0.42f), A(MP_RES, 0.45f), A(MP_F_SRC, FS_LFO1), A(MP_F_LFO, 0.64f), A(MP_L1_RATE, 0.15f), A(MP_L1_WAVE, L1_NSINE),
     E2A(0.75f, 0.8f, 0.9f, 0.9f), A(MP_FXSEND, 0.65f), G(P_FX_BAL, 0.85f), G(P_RV_SIZE, 0.9f), A(MP_MX_O1, 0.42f), A(MP_MX_O2, 0.38f), E };
 
-const ud_preset_t UD_PRESETS[] = {
+const ud_preset_t UD_LEGACY[] = {
     { "INIT", "INIT", S_INIT },
     { "VELVET DOMINA", "PAD", S_VELVET }, { "BINAURAL HAZE", "PAD", S_HAZE }, { "GLASS CATHEDRAL", "PAD", S_CATHEDRAL },
     { "SLOW BLOOM", "PAD", S_BLOOM }, { "CHOIR OF ONE", "PAD", S_CHOIR }, { "SILK STRINGS", "PAD", S_STRINGS },
@@ -248,7 +248,7 @@ const ud_preset_t UD_PRESETS[] = {
     { "PHASER CATHEDRAL", "FX", S_PHASER }, { "DELTA SPREAD", "PAD", S_DELTA }, { "LOOPED ENVELOPE", "FX", S_LOOPENV },
     { "DRONE DUNGEON", "DRONE", S_DUNGEON },
 };
-const int UD_NPRESETS = (int)(sizeof UD_PRESETS / sizeof UD_PRESETS[0]);
+const int UD_NLEGACY = (int)(sizeof UD_LEGACY / sizeof UD_LEGACY[0]);
 
 /* the modules' LEVELs and FX SENDs, matched so that every performance plays about as loud as the next (measured by
  * tests/demo.c's phrase: the loudest 100 ms of it at the same level) */
@@ -298,13 +298,29 @@ static const float TRIM[][4] = {
     { 0.785f, 0.785f, 0.638f, 0.196f },
 };
 
-void ud_preset_values(int i, float *out)
+void ud_legacy_values(int i, float *out)
 {
     for (int p = 0; p < UD_NPARAM; p++) out[p] = ud_param_info(p)->def;
-    if (i < 0 || i >= UD_NPRESETS) return;
-    for (const ud_set_t *s = UD_PRESETS[i].set; s->p >= 0; s++) out[s->p] = s->v;
+    if (i < 0 || i >= UD_NLEGACY) return;
+    for (const ud_set_t *s = UD_LEGACY[i].set; s->p >= 0; s++) out[s->p] = s->v;
     if (i < (int)(sizeof TRIM / sizeof TRIM[0])) {
         out[P1(MP_LEVEL)] = TRIM[i][0]; out[P2(MP_LEVEL)] = TRIM[i][1];
         out[P1(MP_FXSEND)] = TRIM[i][2]; out[P2(MP_FXSEND)] = TRIM[i][3];
     }
+}
+
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (VELVET DOMINA pad, SATIN BRASS poly, SUB DOMINANT bass) -
+ * the rest is the player's to make. LEGACY (UD_LEGACY): the old bank, kept as their own programs for players who had it
+ * (written once to a Legacy folder), for the MPC and the tests. */
+const ud_preset_t UD_PRESETS[] = {
+    { "INIT PATCH", "INIT", S_INIT },
+    { "VELVET DOMINA", "SIGNATURE", S_VELVET },
+    { "SATIN BRASS", "SIGNATURE", S_SATIN },
+    { "SUB DOMINANT", "SIGNATURE", S_SUBDOM },
+};
+const int UD_NPRESETS = 4;
+static const int UD_PICK[4] = {0, 1, 22, 13};
+void ud_preset_values(int i, float *out)
+{
+    ud_legacy_values(UD_PICK[i < 0 || i >= 4 ? 0 : i], out);
 }

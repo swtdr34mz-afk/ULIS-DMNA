@@ -37,7 +37,7 @@ static ud_t *with_preset(int i)
 {
     ud_t *u = ud_new(SR);
     float v[UD_NPARAM];
-    ud_preset_values(i, v);
+    ud_legacy_values(i, v);
     for (int p = 0; p < UD_NPARAM; p++) ud_param(u, p, v[p]);
     ud_set_rate(u, SR);
     return u;
@@ -65,12 +65,13 @@ static void play(ud_t *u, float *l, float *r, int n)
 
 int main(void)
 {
+    check(UD_NPRESETS == 4, "factory: INIT + 3 SIGNATURE");
     const int n = SR * 6;
     float *l = malloc(sizeof(float) * n), *r = malloc(sizeof(float) * n);
     char path[256];
-    printf("HERRIN: %d factory performances, %d parameters\n", UD_NPRESETS, UD_NPARAM);
+    printf("HERRIN: %d factory performances, %d parameters\n", UD_NLEGACY, UD_NPARAM);
     double worst = 0;
-    for (int i = 0; i < UD_NPRESETS; i++) {
+    for (int i = 0; i < UD_NLEGACY; i++) {
         ud_t *u = with_preset(i);
         clock_t t0 = clock();
         play(u, l, r, n);
@@ -85,9 +86,9 @@ int main(void)
         }
         double rms = sqrt(s / (2.0 * n));
         char what[160];
-        snprintf(what, sizeof what, "%-20s rms %.3f peak %.2f cpu %4.1f%%", UD_PRESETS[i].name, rms, pk, cpu);
+        snprintf(what, sizeof what, "%-20s rms %.3f peak %.2f cpu %4.1f%%", UD_LEGACY[i].name, rms, pk, cpu);
         check(bad == 0 && rms > 0.008 && rms < 0.5, what);
-        snprintf(path, sizeof path, "out/%02d %s.wav", i + 1, UD_PRESETS[i].name);
+        snprintf(path, sizeof path, "out/%02d %s.wav", i + 1, UD_LEGACY[i].name);
         wav(path, l, r, n);
         ud_free(u);
     }
@@ -177,7 +178,7 @@ int main(void)
        was a bug in SUPER GEMEIN - this keeps it from coming back) */
     {
         ud_t *w = ud_new(SR);
-        float v[UD_NPARAM]; ud_preset_values(0, v);
+        float v[UD_NPARAM]; ud_legacy_values(0, v);
         for (int p = 0; p < UD_NPARAM; p++) ud_param(w, p, v[p]);
         for (int m = 0; m < 2; m++) {
             int b = m ? P_PART2 : P_PART1;
@@ -196,12 +197,12 @@ int main(void)
        with the same keys on the new patch alone, so a patch that rings on by design does not count */
     {
         static float hl[1024], hr[1024], hv[UD_NPARAM];
-        for (int k = 0; k < UD_NPRESETS; k++) {
-            int k2 = (k + 1) % UD_NPRESETS;
+        for (int k = 0; k < UD_NLEGACY; k++) {
+            int k2 = (k + 1) % UD_NLEGACY;
             double res[2];
             for (int pass = 0; pass < 2; pass++) {
                 ud_t *w = ud_new(SR);
-                ud_preset_values(pass ? k2 : k, hv);
+                ud_legacy_values(pass ? k2 : k, hv);
                 for (int i = 0; i < UD_NPARAM; i++) ud_param(w, i, hv[i]);
                 double s2 = 0;
                 int total = SR / 10 + (pass ? 0 : SR / 10) + SR / 20 + SR * 12 + SR / 10;
@@ -209,7 +210,7 @@ int main(void)
                     if (step == 0) { int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; ud_render(w, 0, 0, hl, hr, m); M -= m; t += m; } continue; }
                     if (step == 1) { ud_note_on(w, 60, 0.8f); ud_note_on(w, 64, 0.8f); int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; ud_render(w, 0, 0, hl, hr, m); M -= m; t += m; } continue; }
                     if (step == 2) {
-                        if (!pass) { ud_preset_values(k2, hv); for (int i = 0; i < UD_NPARAM; i++) ud_param(w, i, hv[i]); }
+                        if (!pass) { ud_legacy_values(k2, hv); for (int i = 0; i < UD_NPARAM; i++) ud_param(w, i, hv[i]); }
                         int M = SR / 20; while (M > 0) { int m = M > 1024 ? 1024 : M; ud_render(w, 0, 0, hl, hr, m); M -= m; t += m; }
                         ud_note_off(w, 60); ud_note_off(w, 64);
                         continue;
@@ -241,7 +242,7 @@ int main(void)
         static float fl[64], fr[64], pv[UD_NPARAM];
         for (int it = 0; it < 120; it++) {
             ud_t *w = ud_new(48000.0f);
-            ud_preset_values(it % UD_NPRESETS, pv);
+            ud_legacy_values(it % UD_NLEGACY, pv);
             for (int i = 0; i < UD_NPARAM; i++) ud_param(w, i, it >= 30 ? RNDV(i) : pv[i]);
             NOTE(48); NOTE(55); NOTE(60); NOTE(64);
             for (int b = 0; b < 48000 / 64; b++) {
@@ -272,7 +273,7 @@ int main(void)
         const char *worstWhat = "";
         for (unsigned e = 0; e < sizeof evs / sizeof evs[0]; e++) {
             ud_t *w = ud_new(48000.0f);
-            ud_preset_values(0, pv);
+            ud_legacy_values(0, pv);
             pv[evs[e].p] = evs[e].from;
             for (int i = 0; i < UD_NPARAM; i++) ud_param(w, i, pv[i]);
             NOTE(48); NOTE(55); NOTE(60);

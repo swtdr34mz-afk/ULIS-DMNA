@@ -52,6 +52,7 @@ public:
     std::vector<UserPreset> userPresets;
     static juce::File presetFolder();
     void loadUserPresets();
+    void keepLegacyBank();
     int savePreset(const juce::String &name);
     /* SHIFT + the module buttons: copy the edited module to the other one, or swap the two */
     void copyModule(int from);

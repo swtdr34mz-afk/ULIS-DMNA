@@ -1108,12 +1108,29 @@ UdEditor::UdEditor(UdProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
         if (auto *k = dynamic_cast<ud_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
         return f;
     });
+    if (welcome::pending("HERRIN")) {
+        welcome::Card::Info wi;
+        wi.plugin = "HERRIN";
+        wi.title = "HERRIN";
+        wi.glow = juce::Colour(0xff2fe3ff);
+        for (int i = 1; i < UD_NPRESETS && i <= 3; i++)
+            { juce::String n(UD_PRESETS[i].name); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<UdEditor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 UdEditor::~UdEditor() { UdProcessor::rememberScale(proc.uiScale.load()); }
 
 void UdEditor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     help.place(0.35f, 0.036f, 0.013f);   /* (right of PHONE) */
     float s = (float)getWidth() / (float)ud_ui::Panel::W;
     zoom.resized();                          /* (the panel's scale, or the zoomed box's) */

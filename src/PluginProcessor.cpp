@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (ULIS-DMNA) */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "SwtdWelcome.h"
 #include <cmath>
 
 /* ------------------------------------------------------------------------------- parameters --- */
@@ -54,6 +55,7 @@ UdProcessor::UdProcessor()
     ui = std::make_shared<juce::SharedResourcePointer<ud_ui::UiResources>>();   /* (the hide drawn now, in the background) */
     moveFromFormerName();
     uiScale.store(lastScale());
+    keepLegacyBank();
     loadUserPresets();
     setupRemote();
 }
@@ -262,11 +264,37 @@ juce::File UdProcessor::presetFolder()
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("HERRIN").getChildFile("Presets");
 }
 
+/* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had the plugin before keeps the old bank,
+ * written once as their own into the Legacy folder (new players start without it). Their own are never touched. */
+void UdProcessor::keepLegacyBank()
+{
+    bool usedBefore = settingsFile().existsAsFile() || presetFolder().getParentDirectory().isDirectory();
+    if (!welcome::firstRun("HERRIN", usedBefore))
+        return;
+    auto folder = presetFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    std::vector<float> v((size_t)UD_NPARAM);
+    for (int k = 0; k < UD_NLEGACY; k++) {
+        ud_legacy_values(k, v.data());
+        juce::XmlElement xml("ULISPRESET");
+        xml.setAttribute("name", juce::String(UD_LEGACY[k].name));
+        xml.setAttribute("version", 1);
+        for (int i = 0; i < UD_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)v[(size_t)i]);
+        auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(UD_LEGACY[k].name) + ".ulis");
+        if (!f.existsAsFile())
+            xml.writeTo(f);
+    }
+}
+
 void UdProcessor::loadUserPresets()
 {
     userPresets.clear();
     auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.ulis");
     files.sort();
+    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.ulis");
+    old.sort();
+    files.addArray(old);   /* (the old bank after the player's own) */
     std::vector<float> def((size_t)UD_NPARAM);
     ud_preset_values(0, def.data());
     for (auto &f : files)

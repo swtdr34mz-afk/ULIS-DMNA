@@ -273,6 +273,11 @@ static void delay_tick(fx_t *f, const fx_params_t *p, float inL, float inR, floa
         line_write(&f->dl[0], inL + tanh_f(w[0] * fbk));
         line_write(&f->dl[1], inR + tanh_f(w[1] * fbk));
     }
+    if (p->dl_ping) {   /* (the second side's echoes come a feedback quieter by nature: evened out, so the repeats sit as loud left as right) */
+        float fb = fbk > 1.0f ? 1.0f : fbk, g = fb > 0.35f ? fb : 0.35f;
+        float p1 = sqrtf((1.0f + fb * fb) / (1.0f + fb * fb / (g * g)));
+        a *= p1; b *= p1 / g;
+    }
     *l = a; *r = b;
 }
 

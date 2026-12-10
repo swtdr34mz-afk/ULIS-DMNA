@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: the ping-pong delay sits as loud on the right as on the left (it leaned to the left)
 
 ## 0.5.17
 - Fix: the knobs are solid again - the leather no longer shows through them.

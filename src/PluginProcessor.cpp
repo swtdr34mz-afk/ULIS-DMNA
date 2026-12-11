@@ -293,7 +293,7 @@ void UdProcessor::loadUserPresets()
     userPresets.clear();
     userCategories.clear();
     /* every subfolder is a category (Bass, Pads ...); loose files first, the old bank (Legacy) last */
-    auto files = swtd::presets::files(presetFolder(), "*.ulis");
+    auto files = swtd::presets::files(presetFolder(), "*.ulis", {"ULIS-DMNA"});
     std::vector<float> def((size_t)UD_NPARAM);
     ud_preset_values(0, def.data());
     for (auto &f : files)

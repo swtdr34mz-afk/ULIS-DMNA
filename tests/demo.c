@@ -231,6 +231,25 @@ int main(void)
             check(a <= b * 2.0 + 1e-4, what);
         }
     }
+    /* idle: no key, nothing at the input, the effects gone - silence costs (almost) nothing, a key sounds at once */
+    {
+        ud_t *z = ud_new(48000);
+        static float l[256], r[256];
+        ud_note_on(z, 60, 0.9f);
+        for (int i = 0; i < 48000; i += 256) ud_render(z, NULL, NULL, l, r, 256);
+        ud_note_off(z, 60);
+        for (int i = 0; i < 48000 * 60; i += 256) ud_render(z, NULL, NULL, l, r, 256);
+        clock_t c0 = clock();
+        for (int i = 0; i < 48000 * 10; i += 256) ud_render(z, NULL, NULL, l, r, 256);
+        double idle = (double)(clock() - c0) / CLOCKS_PER_SEC / 10.0 * 100.0;
+        ud_note_on(z, 60, 0.9f);
+        float pk = 0.0f;
+        for (int b = 0; b < 40; b++) { ud_render(z, NULL, NULL, l, r, 256); for (int i = 0; i < 256; i++) pk = fmaxf(pk, fabsf(l[i])); }
+        char what[160];
+        snprintf(what, sizeof what, "idle: %.2f %% of one core; a key after a minute of silence: peak %.3f", idle, pk);
+        check(idle < 0.5 && pk > 0.01f, what);
+        ud_free(z);
+    }
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     #define NOTE(n_) ud_note_on(w, n_, 0.9f)
     /* crackle and NaN check (as pluginval does): every parameter at random, presets and automation; a NaN fails */

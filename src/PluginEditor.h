@@ -6,6 +6,7 @@
  * they play with. All of it in black leather with red saddle stitching. Drawn at 2000 x 1000, scaled to the window. */
 #pragma once
 #include "TipsText.h"
+#include "ManualText.h"
 #include <atomic>
 #include <thread>
 #include "PluginProcessor.h"

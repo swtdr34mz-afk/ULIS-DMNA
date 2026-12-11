@@ -1100,6 +1100,7 @@ UdEditor::UdEditor(UdProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setResizeLimits(ud_ui::Panel::W * 2 / 5, ud_ui::Panel::H * 2 / 5, ud_ui::Panel::W * 3 / 2, ud_ui::Panel::H * 3 / 2);
     ready = true;
     setSize((int)std::lround(ud_ui::Panel::W * s), (int)std::lround(ud_ui::Panel::H * s));
+    help.withManual(kManual, juce::String::fromUTF8("HERRIN"));
     addAndMakeVisible(help);
     help.place(0.35f, 0.036f, 0.013f);   /* (right of PHONE) */
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */

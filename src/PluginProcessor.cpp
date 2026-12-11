@@ -5,6 +5,7 @@
 #include "PluginEditor.h"
 #include "SwtdWelcome.h"
 #include <cmath>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String udValueText(int i, float v)
@@ -95,14 +96,13 @@ void UdProcessor::setupRemote()
 /* (the plugin was called ULIS-DMNA: its folder in the documents, the user's presets and settings, moved over once) */
 void UdProcessor::moveFromFormerName()
 {
-    auto docs = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
-    auto oldDir = docs.getChildFile("ULIS-DMNA"), newDir = docs.getChildFile("HERRIN");
+    auto oldDir = swtd::folder::of("ULIS-DMNA"), newDir = swtd::folder::of("HERRIN");
     if (oldDir.isDirectory() && !newDir.exists()) oldDir.copyDirectoryTo(newDir);
 }
 
 static juce::File settingsFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("HERRIN").getChildFile("settings.xml");
+    return swtd::folder::of("HERRIN").getChildFile("settings.xml");
 }
 float UdProcessor::lastScale()
 {
@@ -262,7 +262,7 @@ const juce::String UdProcessor::getProgramName(int index)
 
 juce::File UdProcessor::presetFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("HERRIN").getChildFile("Presets");
+    return swtd::folder::of("HERRIN").getChildFile("Presets");
 }
 
 /* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had the plugin before keeps the old bank,

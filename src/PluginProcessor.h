@@ -50,6 +50,7 @@ public:
     /* the user's own sounds (SAVE): files in Documents/HERRIN/Presets, after the factory ones */
     struct UserPreset { juce::String name; std::vector<float> v; };
     std::vector<UserPreset> userPresets;
+    std::vector<juce::String> userCategories;   /* the subfolder each one is in ("" = none) */
     static juce::File presetFolder();
     void loadUserPresets();
     void keepLegacyBank();

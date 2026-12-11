@@ -203,6 +203,8 @@ struct ud {
     float sr, osr;
     int os, offline;
     float p[UD_NPARAM], ps[UD_NPARAM];
+    int ps_still;                          /* 1: the smoothed values reached their targets (nothing to smooth) */
+    long quiet_n;                          /* samples in a row: no voice, no key, no input, the output under -120 dB */
     float smooth;
     part_t part[2];
     route_t route[128];
@@ -241,6 +243,7 @@ void ud_param(ud_t *u, int p, float v)
     const ud_param_t *d = ud_param_info(p);
     v = clampf(v, 0.0f, ud_param_max(p));
     u->p[p] = v;
+    u->ps_still = 0;
     if (d->kind == PK_CHOICE || d->kind == PK_SWITCH) u->ps[p] = v;
     if (p == P_QUALITY) set_os(u);
 }
@@ -273,6 +276,7 @@ void ud_set_rate(ud_t *u, float sr)
     memset(u->sustained, 0, sizeof u->sustained);
     u->nkeys = 0;
     u->smooth = 1.0f - expf(-1.0f / (0.012f * sr));
+    u->ps_still = 0;
     if (u->fx) fx_set_rate(u->fx, sr);
 }
 
@@ -1046,6 +1050,21 @@ void ud_render(ud_t *u, const float *in_l, const float *in_r, float *outl, float
     u->keyclock += (unsigned)n;
     float sr = u->sr;
     float bpm = u->host_bpm > 0.0f ? u->host_bpm : uc_tempo(u->p[P_TEMPO]);
+    /* silence: no voice, no key, no arp, nothing at the input, the effects long gone - the output is silent */
+    int busy = arp_on(u, 0) || arp_on(u, 1);
+    for (int m = 0; m < 2 && !busy; m++) {
+        if (u->part[m].nheld) busy = 1;
+        for (int k = 0; k < NV && !busy; k++) if (u->part[m].v[k].active) busy = 1;
+    }
+    for (int i = 0; i < n && !busy; i++)
+        if ((in_l && fabsf(in_l[i]) > 1e-9f) || (in_r && fabsf(in_r[i]) > 1e-9f)) busy = 1;
+    if (!busy && u->ps_still && u->quiet_n >= (long)(0.5f * sr)) {
+        for (int i = 0; i < n; i++) outl[i] = outr[i] = 0.0f;
+        u->ppq += (double)bpm / 60.0 / (double)sr * n;
+        u->efol = 0.0f;
+        return;
+    }
+    float out_pk = 0.0f;
     /* the shared effects' settings (once a block) */
     fx_params_t *fp = &u->fxp;
     fp->rv_on = 1; fp->rv_type = 0; fp->rv_pitch = 0;
@@ -1076,7 +1095,15 @@ void ud_render(ud_t *u, const float *in_l, const float *in_r, float *outl, float
     int casc = cascade(u);
     float efa = coef(0.05f, sr), efr = coef(0.24f, sr);
     for (int i = 0; i < n; i++) {
-        for (int k = 0; k < UD_NPARAM; k++) u->ps[k] += (u->p[k] - u->ps[k]) * u->smooth;
+        if (!u->ps_still) {                    /* (once a whole pass changes nothing, nothing changes until a new value) */
+            int moved = 0;
+            for (int k = 0; k < UD_NPARAM; k++) {
+                float o = u->ps[k];
+                u->ps[k] += (u->p[k] - u->ps[k]) * u->smooth;
+                moved |= u->ps[k] != o;
+            }
+            u->ps_still = !moved;
+        }
         u->ppq += (double)bpm / 60.0 / (double)sr;
         float il = in_l ? in_l[i] : 0.0f, ir = in_r ? in_r[i] : 0.0f;
         float lev = 0.5f * (fabsf(il) + fabsf(ir));
@@ -1121,7 +1148,9 @@ void ud_render(ud_t *u, const float *in_l, const float *in_r, float *outl, float
         if (fabsf(L) > 0.9f) L = (L > 0 ? 1.0f : -1.0f) * (0.9f + 0.1f * tanh_f((fabsf(L) - 0.9f) * 10.0f));
         if (fabsf(R) > 0.9f) R = (R > 0 ? 1.0f : -1.0f) * (0.9f + 0.1f * tanh_f((fabsf(R) - 0.9f) * 10.0f));
         outl[i] = L; outr[i] = R;
+        out_pk = fmaxf(out_pk, fmaxf(fabsf(L), fabsf(R)));
     }
+    u->quiet_n = !busy && out_pk < 1e-6f ? u->quiet_n + n : 0;
 }
 
 /* -------------------------------------------------------------------------- panel --- */

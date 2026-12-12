@@ -67,6 +67,7 @@ public:
 
     std::atomic<int> panicRequest{0};
     std::atomic<bool> mpeOn{false};           /* MPE: each note its own bend, pressure and slide (saved with the project) */
+    int mpeHeld[17] = {}, mpeRpn[17][2] = {};   /* (MPE detection) */
     std::atomic<float> uiScale{0.62f};        /* the window's size (the panel's scale), saved with the project */
     static float lastScale();
     static void rememberScale(float s);

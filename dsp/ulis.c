@@ -12,6 +12,7 @@
 #include "curves.h"
 #include "fx.h"
 #include <math.h>
+#include "swtd_out.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -204,6 +205,7 @@ struct ud {
     int os, offline;
     float p[UD_NPARAM], ps[UD_NPARAM];
     int ps_still;                          /* 1: the smoothed values reached their targets (nothing to smooth) */
+    swtd_out_t out; float out_sr;        /* the output stage (swtd_out.h: warmth, high guard, limiter) */
     long quiet_n;                          /* samples in a row: no voice, no key, no input, the output under -120 dB */
     float smooth;
     part_t part[2];
@@ -927,8 +929,8 @@ static void voice_sample(ud_t *u, int m, voice_t *v, float in_l, float in_r, flo
         v->pitch += fabsf(d) <= step ? d : (d > 0 ? step : -step);
     } else v->pitch = v->target;
     /* VOICE VARIATION: each voice's oscillators and cutoff a little apart, and a slow wander */
-    v->driftv += (rndf(&v->seed) - v->driftv) * (1.0f / (0.5f * sr));
-    v->drift += (v->driftv * 24.0f - v->drift) * (1.0f / (0.3f * sr));
+    v->driftv += (rndf(&v->seed) - v->driftv) * (1.0f / (2.0f * sr));   /* (slow, as OBERBUERGERMEISTER: never a jitter) */
+    v->drift += (v->driftv * 48.0f - v->drift) * (1.0f / (1.2f * sr));
     float wander = var * clampf(v->drift, -1.5f, 1.5f) * 0.03f;
     /* the pitches (semitones) */
     float bend = u->bendv * (float)BENDST[(int)pc[MP_BEND_PITCH]] + (u->mpe && v->ch >= 2 ? v->mbend * 48.0f : 0.0f);   /* (MPE: the note's own) */
@@ -1049,6 +1051,7 @@ void ud_render(ud_t *u, const float *in_l, const float *in_r, float *outl, float
 {
     u->keyclock += (unsigned)n;
     float sr = u->sr;
+    if (u->out_sr != sr) { swtd_out_init(&u->out, sr); u->out_sr = sr; }
     float bpm = u->host_bpm > 0.0f ? u->host_bpm : uc_tempo(u->p[P_TEMPO]);
     /* silence: no voice, no key, no arp, nothing at the input, the effects long gone - the output is silent */
     int busy = arp_on(u, 0) || arp_on(u, 1);
@@ -1145,8 +1148,7 @@ void ud_render(ud_t *u, const float *in_l, const float *in_r, float *outl, float
         float vol = u->ps[P_VOLUME] / 0.7f;
         vol *= vol;
         float L = (mixL + fl) * vol, R = (mixR + fr) * vol;
-        if (fabsf(L) > 0.9f) L = (L > 0 ? 1.0f : -1.0f) * (0.9f + 0.1f * tanh_f((fabsf(L) - 0.9f) * 10.0f));
-        if (fabsf(R) > 0.9f) R = (R > 0 ? 1.0f : -1.0f) * (0.9f + 0.1f * tanh_f((fabsf(R) - 0.9f) * 10.0f));
+        swtd_out_tick(&u->out, &L, &R);         /* (warmth, high guard, a limiter riding the gain: chords never distorted, never past -3 dBFS) */
         outl[i] = L; outr[i] = R;
         out_pk = fmaxf(out_pk, fmaxf(fabsf(L), fabsf(R)));
     }

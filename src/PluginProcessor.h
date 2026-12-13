@@ -8,12 +8,15 @@
 #include <atomic>
 #include <memory>
 #include "ulis.h"
+#include "SwtdMidiLearn.h"
 #include "presets.h"
 #include "SwtdRemote.h"
 
-class UdProcessor : public juce::AudioProcessor
+class UdProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     UdProcessor();
     ~UdProcessor() override;
 

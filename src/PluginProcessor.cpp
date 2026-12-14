@@ -136,6 +136,7 @@ void UdProcessor::prepareToPlay(double sampleRate, int)
     for (int i = 0; i < UD_NPARAM; i++) sent[i] = -1.0f;
     sendParams(true);
     keyboardState.reset();
+    std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
 }
 
 void UdProcessor::sendParams(bool all)
@@ -195,7 +196,6 @@ void UdProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     const juce::ScopedTryLock sl(stateLock);
     int n = buffer.getNumSamples();
     if (!sl.isLocked()) { buffer.clear(); return; }
-    keyboardState.processNextMidiBuffer(midi, 0, n, true);
     sendParams(false);
     ud_offline(engine, isNonRealtime() ? 1 : 0);
     {

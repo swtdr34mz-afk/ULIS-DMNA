@@ -246,14 +246,44 @@ void Toggle::paint(juce::Graphics &g)
     if (positions == 3 && pos == 1) tilt = { 0.05f, -0.14f };                                  /* (upright: its tip over the nut) */
     ud_art::toggleBat(g, c, tilt, len, variant);
 }
-void Toggle::mouseDown(const juce::MouseEvent &e)
+int Toggle::current() const
 {
-    if (hostMenu(e)) return;
-    float f = vertical ? (float)e.y / (float)std::max(1, getHeight()) : (float)e.x / (float)std::max(1, getWidth());
-    int pos = juce::jlimit(0, positions - 1, (int)(f * (float)positions));
+    int v = (int)std::lround(value());
+    return juce::jlimit(0, positions - 1, unmap ? unmap(v) : v);
+}
+void Toggle::throwTo(int pos)
+{
+    pos = juce::jlimit(0, positions - 1, pos);
+    if (pos == current()) return;
     int v = map ? map(pos) : pos;
     begin(); setValue((float)v); end();
     repaint();
+}
+/* a click always moves the lever: on the other side it jumps there, on the lever itself it flips over
+   (3 positions: from the middle toward the half clicked, from an end back to the middle); a drag and the wheel throw
+   it too (SUPER GEMEIN's fix) */
+void Toggle::mouseDown(const juce::MouseEvent &e)
+{
+    dragFrom = -1;
+    if (hostMenu(e)) return;
+    float f = vertical ? (float)e.y / (float)std::max(1, getHeight()) : (float)e.x / (float)std::max(1, getWidth());
+    int pos = juce::jlimit(0, positions - 1, (int)(f * (float)positions));
+    const int cur = current();
+    if (pos == cur)
+        pos = positions == 2 ? 1 - cur : cur == 1 ? (f < 0.5f ? 0 : 2) : 1;
+    dragFrom = pos;
+    throwTo(pos);
+}
+void Toggle::mouseDrag(const juce::MouseEvent &e)
+{
+    if (dragFrom < 0) return;
+    const int d = vertical ? e.getDistanceFromDragStartY() : e.getDistanceFromDragStartX();
+    if (std::abs(d) >= 10) throwTo(dragFrom + (d > 0 ? 1 : -1) * (positions == 2 ? 1 : 1 + std::abs(d) / 30));
+}
+void Toggle::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
+{
+    if (std::abs(w.deltaY) < 0.01f) return;
+    throwTo(current() + (w.deltaY > 0 ? -1 : 1));
 }
 
 /* ----------------------------------------------------------------------------------- button --- */

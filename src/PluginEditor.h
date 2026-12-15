@@ -122,10 +122,16 @@ public:
     Toggle(Panel &p, std::function<int()> t, int positions, bool vertical);
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     int positions;
     bool vertical;
     std::function<int(int)> map;             /* position -> value (a toggle over part of a choice) */
     std::function<int(int)> unmap;
+private:
+    int current() const;
+    void throwTo(int pos);
+    int dragFrom = -1;                       /* (the position when the press began; -1: no drag) */
 };
 
 /* a rubber button: a switch, or an action; its LED (or, the red ones, its own light) */

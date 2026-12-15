@@ -10,6 +10,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.6.15
 - Fix: the toggle switches always react - a click on the lever itself flips it over; dragging and the mouse wheel throw it too. <!-- no-announce -->
 
 ## 0.6.14

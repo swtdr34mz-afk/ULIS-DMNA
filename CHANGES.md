@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.6.17
 - Look: the Ko-fi cup has a rim now. <!-- no-announce -->
 
 ## 0.6.16

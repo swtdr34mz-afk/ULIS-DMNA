@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (ULIS-DMNA) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "BinaryData.h"
@@ -94,8 +95,8 @@ bool Control::hostMenu(const juce::MouseEvent &e)
     swtd::MidiLearn::showMenuFor(*this, panel.proc.param(index()));   /* MIDI Learn / Forget MIDI, then the host's menu */
     return true;
 }
-void Control::begin() { panel.proc.param(index())->beginChangeGesture(); panel.touched(index()); }
-void Control::end() { panel.proc.param(index())->endChangeGesture(); }
+void Control::begin() { swtd::gestureBegin(panel.proc.param(index())); panel.touched(index()); }
+void Control::end() { swtd::gestureEnd(panel.proc.param(index())); }
 bool Control::changed()
 {
     float v = value();
@@ -157,7 +158,7 @@ void Knob::mouseDoubleClick(const juce::MouseEvent &e)
 void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
     if (ud_param_info(index())->kind == PK_CHOICE) {
-        if (w.deltaY != 0) { begin(); setValue(value() + (w.deltaY > 0 ? 1.0f : -1.0f)); end(); }
+        if (w.deltaY != 0) { begin(); setValue(value() + ((float) swtd::wheelSteps(this, w))); end(); }
         return;
     }
     begin(); setValue(value() + w.deltaY * 0.05f); end();
@@ -191,7 +192,7 @@ void Encoder::mouseDrag(const juce::MouseEvent &e)
 void Encoder::mouseUp(const juce::MouseEvent &) {}
 void Encoder::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
-    int s = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+    int s = swtd::wheelSteps(this, w);
     angle += (float)s * 0.3f;
     panel.encoder(which, s, w.deltaY * 0.05f);
     repaint();
@@ -283,7 +284,7 @@ void Toggle::mouseDrag(const juce::MouseEvent &e)
 void Toggle::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
     if (std::abs(w.deltaY) < 0.01f) return;
-    throwTo(current() + (w.deltaY > 0 ? -1 : 1));
+    throwTo(current() + ((-swtd::wheelSteps(this, w))));
 }
 
 /* ----------------------------------------------------------------------------------- button --- */
@@ -492,10 +493,10 @@ void Panel::encoder(int which, int steps, float fine)
     if (i < 0) return;
     auto *pr = proc.param(i);
     auto kind = ud_param_info(i)->kind;
-    pr->beginChangeGesture();
+    swtd::gestureBegin(pr);
     if (kind == PK_CHOICE || kind == PK_SWITCH) { if (steps) proc.setValue(i, proc.value(i) + (float)steps); }
     else proc.setValue(i, proc.value(i) + fine);
-    pr->endChangeGesture();
+    swtd::gestureEnd(pr);
     touched(i);
 }
 

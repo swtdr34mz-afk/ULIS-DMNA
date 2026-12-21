@@ -101,6 +101,7 @@ extern const ud_param_t UD_GLOBAL_PARAMS[UD_NPARAM - P_PLAYMODE];
 const ud_param_t *ud_param_info(int p);
 float ud_param_max(int p);               /* 1 for a knob or a switch, count - 1 for a choice */
 void ud_value_text(int p, float v, char *out, int len);   /* the value as the display shows it: "2.45 kHz" */
+void ud_value_text_ex(int p, float v, const float *all, char *out, int len);   /* the same with all the values (0: unknown), for texts that hang on a switch */
 void ud_lfo1_text(float v, int wave, char *out, int len); /* LFO 1's RATE for its WAVE (HF, HF TRK) */
 const char *ud_param_label(int p);       /* the name without the part ("OSC 1 WAVE") */
 int ud_param_part(int p);                /* 0 ULIS 1, 1 ULIS 2, -1 shared */

@@ -15,6 +15,16 @@ juce::String udValueText(int i, float v)
     return juce::String(t);
 }
 
+juce::String UdProcessor::valueText(int i, float v) const
+{
+    char t[40];
+    if (raw.empty()) { ud_value_text(i, v, t, (int)sizeof t); return juce::String(t); }
+    std::vector<float> all(raw.size());
+    for (size_t k = 0; k < raw.size(); k++) all[k] = raw[k]->load();
+    ud_value_text_ex(i, v, all.data(), t, (int)sizeof t);
+    return juce::String(t);
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout UdProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
@@ -32,7 +42,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout UdProcessor::createLayout()
         } else {
             layout.add(std::make_unique<juce::AudioParameterFloat>(
                 id, d->name, juce::NormalisableRange<float>(0.0f, 1.0f), def[(size_t)i],
-                juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return udValueText(i, v); })));
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([this, i](float v, int) { return valueText(i, v); })));
         }
     }
     return layout;

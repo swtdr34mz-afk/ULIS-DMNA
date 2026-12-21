@@ -64,7 +64,9 @@ static void note_text(int n, char *out, int len)
     snprintf(out, (size_t)len, "%s%d", N[((n % 12) + 12) % 12], n / 12 - 1);
 }
 
-void ud_value_text(int i, float v, char *out, int len)
+void ud_value_text(int i, float v, char *out, int len) { ud_value_text_ex(i, v, 0, out, len); }
+
+void ud_value_text_ex(int i, float v, const float *all, char *out, int len)
 {
     const ud_param_t *d = ud_param_info(i);
     if (!d) { snprintf(out, (size_t)len, "?"); return; }
@@ -81,8 +83,18 @@ void ud_value_text(int i, float v, char *out, int len)
         case MP_E3_A: case MP_E3_D: case MP_E3_R: time_text(uc_time(v), out, len); return;
         case MP_E1_H: case MP_L1_DELAY: case MP_L2_DELAY: time_text(uc_hold(v), out, len); return;
         case MP_PORTA: time_text(uc_porta(v), out, len); return;
-        case MP_L1_RATE: ud_lfo1_text(v, L1_SINE, out, len); return;
-        case MP_L2_RATE: hz_text(uc_lfo2(v), out, len); return;
+        case MP_L1_RATE: case MP_L2_RATE: {
+            const float *M = all ? all + (i - i % MP_COUNT) : 0;
+            int l1 = i % MP_COUNT == MP_L1_RATE, lw = M ? (int)M[MP_L1_WAVE] : L1_SINE;
+            if (M && M[l1 ? MP_L1_SYNC : MP_L2_SYNC] > 0.5f && !(l1 && lw >= L1_HF)) {   /* SYNC: the knob picks a division, as the engine does */
+                const ud_param_t *dv = ud_param_info(MP_A_DIV);
+                int k = dv->count - 1 - (int)lroundf(v * (float)(dv->count - 1));
+                snprintf(out, (size_t)len, "%s", dv->choice[k < 0 ? 0 : k]);
+                return;
+            }
+            if (l1) ud_lfo1_text(v, lw, out, len); else hz_text(uc_lfo2(v), out, len);
+            return;
+        }
         case MP_L1_PHASE: snprintf(out, (size_t)len, "%.0f deg", v * 360.0f); return;
         case MP_O1_TUNE: case MP_O2_TUNE: snprintf(out, (size_t)len, "%+.0f st", uc_tune(v)); return;
         case MP_O1_FINE: case MP_O2_FINE: snprintf(out, (size_t)len, "%+.0f ct", uc_fine(v)); return;

@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.2
 - A synced LFO 1 or LFO 2 shows its note value (1/4, 1/8, 1/8T ...) instead of Hz; LFO 1's HF modes show their real rate. <!-- no-announce -->
 
 ## 1.1

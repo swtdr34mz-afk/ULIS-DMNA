@@ -370,7 +370,7 @@ void Display::paint(juce::Graphics &g)
     bool spy = panel.lastTouched >= 0 && juce::Time::getMillisecondCounter() - panel.touchedAt < 1600;
     if (spy) {
         int i = panel.lastTouched;
-        juce::String nm = ud_param_label(i), val = udValueText(i, P.value(i));
+        juce::String nm = ud_param_label(i), val = P.valueText(i, P.value(i));
         if (ud_param_part(i) >= 0) nm = "ULIS " + juce::String(ud_param_part(i) + 1) + "  " + nm;
         g.setFont(F.vfd(22.0f));
         ud_art::glowText(g, nm.toUpperCase(), in.removeFromTop(30.0f), c, juce::Justification::left, 1.2f);
@@ -406,7 +406,7 @@ void Display::paint(juce::Graphics &g)
             g.setFont(F.vfd(14.5f));
             ud_art::glowText(g, juce::String(ud_param_label(pi)).toUpperCase(), col.removeFromTop(19.0f), c.withAlpha(0.8f), juce::Justification::left, 0.6f);
             g.setFont(F.vfd(21.0f));
-            ud_art::glowText(g, udValueText(pi, P.value(pi)).toUpperCase(), col.removeFromTop(28.0f), c, juce::Justification::left, 1.0f);
+            ud_art::glowText(g, P.valueText(pi, P.value(pi)).toUpperCase(), col.removeFromTop(28.0f), c, juce::Justification::left, 1.0f);
             auto kind = ud_param_info(pi)->kind;
             if (kind == PK_KNOB || kind == PK_BIPOLAR) {
                 auto bar = col.removeFromTop(12.0f).withTrimmedTop(3.0f);

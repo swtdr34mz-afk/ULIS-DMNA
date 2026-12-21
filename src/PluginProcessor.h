@@ -65,6 +65,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     static juce::String paramId(int i) { return "p" + juce::String(i); }
     juce::RangedAudioParameter *param(int i) const { return params[(size_t)i]; }
+    juce::String valueText(int i, float v) const;   /* as the panel shows it, with the switches it hangs on */
     float value(int i) const { auto *p = params[(size_t)i]; return p->convertFrom0to1(p->getValue()); }
     void setValue(int i, float v);
 
@@ -91,7 +92,7 @@ private:
     int program = 0, hostProgram = 0;
     juce::CriticalSection stateLock;
     std::shared_ptr<void> ui;   /* (the panel's art, held while the plugin is loaded: see UiResources) */
-    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void handleMidi(const juce::MidiMessage &m);
     void sendParams(bool all);
 

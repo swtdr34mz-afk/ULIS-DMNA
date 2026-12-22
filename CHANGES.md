@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.3
 - The two parts are called PART 1 and PART 2 in the display and the help (they still showed the old name ULIS)
 
 ## 1.2

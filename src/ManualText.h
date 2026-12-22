@@ -25,7 +25,7 @@ static const swtd::ManLine kManual[] = {
     { 'P', "What goes into the filter.", "" },
     { 'R', "OSC 1", "How much of osc 1 goes into the filter. Past the middle: O.DRIVE." },
     { 'R', "OSC 2", "How much of osc 2 goes into the filter. Past the middle: O.DRIVE." },
-    { 'R', "EXT", "The audio input into the filter (or ULIS 1 in CASCADE)." },
+    { 'R', "EXT", "The audio input into the filter (or PART 1 in CASCADE)." },
     { 'S', "Filter", "" },
     { 'P', "Dual-core OTA, stereo.", "" },
     { 'R', "CUTOFF, RESONANCE", "Brightness; whistle." },
@@ -76,12 +76,12 @@ static const swtd::ManLine kManual[] = {
     { 'S', "The eight play modes", "" },
     { 'R', "SINGLE", "One module plays" },
     { 'R', "DUAL", "Both on every key" },
-    { 'R', "SPLIT", "Low keys ULIS 2, high keys ULIS 1" },
+    { 'R', "SPLIT", "Low keys PART 2, high keys PART 1" },
     { 'R', "ONE-TWO", "Notes alternate" },
     { 'R', "ROTATE", "Voices rotate across both" },
     { 'R', "RANDOM", "Random module per note" },
     { 'R', "CHAOS", "Chaos" },
-    { 'R', "CASCADE", "ULIS 1 becomes an oscillator of ULIS 2" },
+    { 'R', "CASCADE", "PART 1 becomes an oscillator of PART 2" },
     { 'P', "HERRIN by swtdr34mz. Unofficial and independent - not affiliated with UDO Audio; DMNO is their product.", "" },
     { 0, nullptr, nullptr }
 };

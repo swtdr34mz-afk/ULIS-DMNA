@@ -12,6 +12,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../common/swtd_delay.h"
 
 #define PI_F 3.14159265f
 #define NPRE 4
@@ -73,7 +74,7 @@ struct fx {
     float out_lp[2];
     /* the DELAY */
     line_t dl[2];
-    float dl_lp[2], dl_hp[2], dl_time;
+    float dl_lp[2], dl_hp[2], dl_time, dl_dip;
 };
 
 static void free_lines(fx_t *f)
@@ -110,6 +111,7 @@ void fx_set_rate(fx_t *f, float sr)
     line_alloc(&f->dl[0], 2600.0f, 0, sr);
     line_alloc(&f->dl[1], 2600.0f, 0, sr);
     f->dl_time = 0.3f * sr;
+    f->dl_dip = 1.0f;
 }
 
 fx_t *fx_new(float sr)
@@ -255,8 +257,8 @@ static void delay_tick(fx_t *f, const fx_params_t *p, float inL, float inR, floa
     if (!(secs == secs)) secs = 0.3f;
     float target = clampf(secs, 0.005f, 2.5f) * sr;
     if (!(f->dl_time == f->dl_time)) f->dl_time = target;
-    f->dl_time += (target - f->dl_time) * (1.0f - expf(-1.0f / (0.12f * sr)));
-    float a = line_read(&f->dl[0], f->dl_time), b = line_read(&f->dl[1], f->dl_time);
+    const float dgain = swtd_dl_move(&f->dl_time, &f->dl_dip, target, 1.0f - expf(-1.0f / (0.12f * sr)), 1.0f, sr);   /* (a jump dips and is there: no chirp, no bent echo) */
+    float a = dgain * line_read(&f->dl[0], f->dl_time), b = dgain * line_read(&f->dl[1], f->dl_time);
     float fbk = clampf(p->dl_fb, 0.0f, 1.0f) * 1.02f;
     float lpa = 1.0f - expf(-2.0f * PI_F * (800.0f * powf(20.0f, p->dl_tone)) / sr);
     float hpa = 1.0f - expf(-2.0f * PI_F * 90.0f / sr);

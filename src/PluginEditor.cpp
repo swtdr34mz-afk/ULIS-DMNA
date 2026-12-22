@@ -233,20 +233,13 @@ static float printSize(float s) { return s < 12.0f ? juce::jmin(15.5f, s * 1.5f)
 Toggle::Toggle(Panel &p, std::function<int()> t, int n, bool v) : Control(p, std::move(t), {}), positions(n), vertical(v) {}
 void Toggle::paint(juce::Graphics &g)
 {
-    auto b = getLocalBounds().toFloat();
-    int v = (int)std::lround(value());
-    int pos = unmap ? unmap(v) : v;
-    pos = juce::jlimit(0, positions - 1, pos);
-    /* a real miniature toggle: its chrome nut screwed into the leather, the bat lever thrown to its position */
-    const auto variant = (juce::uint32)(getX() * 73856093) ^ (juce::uint32)(getY() * 19349663);
-    const float len = vertical ? b.getHeight() * 0.4f : b.getWidth() * 0.34f;
-    const auto c = b.getCentre();
-    ud_art::toggleMount(g, c, juce::jmin(9.5f, (vertical ? b.getWidth() : b.getHeight()) * 0.36f), variant);
-    float t = positions == 1 ? 0.0f : (float)pos / (float)(positions - 1) * 2.0f - 1.0f;   /* -1 .. 1 */
-    juce::Point<float> tilt = vertical ? juce::Point<float>(0.04f, t * 0.95f) : juce::Point<float>(t * 0.95f, -0.1f);
-    if (positions == 3 && pos == 1) tilt = { 0.05f, -0.14f };                                  /* (upright: its tip over the nut) */
-    ud_art::toggleBat(g, c, tilt, len, variant);
+    /* a real miniature toggle, modelled as a solid (common/SwtdToggle.h) */
+    const auto variant = (int)((((juce::uint32)getX() * 73856093u) ^ ((juce::uint32)getY() * 19349663u)) >> 7);
+    sheet->load(BinaryData::toggledark_png, BinaryData::toggledark_pngSize);
+    sheet->draw(g, getLocalBounds().toFloat().getCentre(), SIZE, swtd::ToggleSheet::way(current(), positions, vertical), variant);
 }
+juce::Rectangle<int> Toggle::hitBox() const { return getLocalBounds().withSizeKeepingCentre(vertical ? 28 : 72, vertical ? 60 : 26); }
+bool Toggle::hitTest(int x, int y) { return hitBox().contains(x, y); }
 int Toggle::current() const
 {
     int v = (int)std::lround(value());
@@ -267,7 +260,8 @@ void Toggle::mouseDown(const juce::MouseEvent &e)
 {
     dragFrom = -1;
     if (hostMenu(e)) return;
-    float f = vertical ? (float)e.y / (float)std::max(1, getHeight()) : (float)e.x / (float)std::max(1, getWidth());
+    const auto h = hitBox();
+    const float f = vertical ? (float)(e.y - h.getY()) / (float)h.getHeight() : (float)(e.x - h.getX()) / (float)h.getWidth();
     int pos = juce::jlimit(0, positions - 1, (int)(f * (float)positions));
     const int cur = current();
     if (pos == cur)
@@ -625,8 +619,7 @@ Toggle *Panel::toggle(std::function<int()> t, float x, float y, int n, bool vert
 {
     auto *tg = new Toggle(*this, std::move(t), n, vertical);
     owned.emplace_back(tg); addAndMakeVisible(tg); controls.push_back(tg);
-    if (vertical) tg->setBounds((int)x - 14, (int)y - 30, 28, 60);
-    else tg->setBounds((int)x - 36, (int)y - 13, 72, 26);
+    tg->setBounds((int)x - 36, (int)y - 36, 72, 72);                     /* (room for its shadow; a click counts in hitBox) */
     for (int i = 0; i < (int)names.size(); i++) {
         if (vertical) text(x + 21.0f, y - 22.0f + 22.0f * (float)i, names[(size_t)i], 9.5f, 0);
         else text(x - 34.0f + 68.0f * (float)i / (float)std::max(1, n - 1), y - 25.0f, names[(size_t)i], 9.5f, 1);

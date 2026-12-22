@@ -12,6 +12,7 @@
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
+#include "../common/SwtdToggle.h"
 
 juce::String udValueText(int i, float v);
 
@@ -129,6 +130,10 @@ public:
     std::function<int(int)> map;             /* position -> value (a toggle over part of a choice) */
     std::function<int(int)> unmap;
 private:
+    static constexpr float SIZE = 1.15f;
+    bool hitTest(int x, int y) override;
+    juce::Rectangle<int> hitBox() const;     /* (where a click counts: the switch without its shadow) */
+    juce::SharedResourcePointer<swtd::ToggleSheet> sheet;
     int current() const;
     void throwTo(int pos);
     int dragFrom = -1;                       /* (the position when the press began; -1: no drag) */

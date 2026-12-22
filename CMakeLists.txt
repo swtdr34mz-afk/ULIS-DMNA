@@ -71,7 +71,8 @@ juce_add_binary_data(UDData SOURCES
     fonts/FiraSans-SemiBold.ttf
     fonts/FiraSans-Bold.ttf
     fonts/AnonymousPro-Bold.ttf
-    res/swtdr34mz-tag.png)
+    res/swtdr34mz-tag.png
+    common/toggle/toggle-dark.png)
 
 target_sources(UlisDmna PRIVATE
     swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp

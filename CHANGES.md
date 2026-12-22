@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- The toggle switches are rebuilt as real 3D models: up, down and middle now read at a glance. <!-- no-announce -->
 
 ## 1.5
 - Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->

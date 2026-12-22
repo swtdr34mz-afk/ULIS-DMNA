@@ -17,7 +17,8 @@ endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 juce_add_console_app(ud_render PRODUCT_NAME "ud_render")
 juce_add_binary_data(UDRenderData SOURCES
-    ${R}/fonts/FiraSans-SemiBold.ttf ${R}/fonts/FiraSans-Bold.ttf ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png)
+    ${R}/fonts/FiraSans-SemiBold.ttf ${R}/fonts/FiraSans-Bold.ttf ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png
+    ${R}/common/toggle/toggle-dark.png)
 target_sources(ud_render PRIVATE render.cpp
     ${R}/swtd-remote/SwtdRemote.cpp ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
     ${R}/dsp/ulis.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c ${R}/dsp/fx.c)

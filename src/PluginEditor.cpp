@@ -351,7 +351,7 @@ void Display::paint(juce::Graphics &g)
     const Page &page = pages[(size_t)pg];
     /* the top line: the module (inverse), the menu, the page; the performance at the right */
     auto top = in.removeFromTop(26.0f);
-    juce::String mod = "ULIS " + juce::String(panel.sel() + 1);
+    juce::String mod = "PART " + juce::String(panel.sel() + 1);
     g.setFont(F.vfd(21.0f));
     float mw = juce::GlyphArrangement::getStringWidth(F.vfd(17.0f), mod) * 1.15f + 26.0f;
     auto tag = top.removeFromLeft(mw);
@@ -371,7 +371,7 @@ void Display::paint(juce::Graphics &g)
     if (spy) {
         int i = panel.lastTouched;
         juce::String nm = ud_param_label(i), val = P.valueText(i, P.value(i));
-        if (ud_param_part(i) >= 0) nm = "ULIS " + juce::String(ud_param_part(i) + 1) + "  " + nm;
+        if (ud_param_part(i) >= 0) nm = "PART " + juce::String(ud_param_part(i) + 1) + "  " + nm;
         g.setFont(F.vfd(22.0f));
         ud_art::glowText(g, nm.toUpperCase(), in.removeFromTop(30.0f), c, juce::Justification::left, 1.2f);
         g.setFont(F.vfd(32.0f));

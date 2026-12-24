@@ -196,7 +196,7 @@ void UdProcessor::handleMidi(const juce::MidiMessage &m)
         if (cc == 1) ud_modwheel(engine, (float)v / 127.0f);
         else if (cc == 11) ud_expression(engine, (float)v / 127.0f);
         else if (cc == 64) ud_sustain(engine, v >= 64);
-        else if (cc == 74 && mpeOn.load() && ch >= 2) ud_slide(engine, ch, (float)v / 127.0f);   /* (MPE slide: that note's) */
+        else if (cc == 74 && mpeOn.load() && ch >= 2) ud_slide(engine, ch, mpeSlide.map((float)v / 127.0f));   /* (MPE slide: that note's) */
         else if (cc == 74) ud_brightness(engine, (float)v / 127.0f);   /* (around the CUTOFF knob: never holds it) */
         else if (cc == 120 || cc == 123) ud_all_off(engine);
     } else if (m.isAllNotesOff()) ud_all_off(engine);
@@ -378,6 +378,7 @@ void UdProcessor::swapModules()
 void UdProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    mpeSlide.save(state);
     midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
@@ -403,6 +404,7 @@ void UdProcessor::setStateInformation(const void *data, int size)
             if (patchName(i) == savedName) { program = i; break; }
     uiScale.store((float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale", (double)lastScale())));
     auto mlState = juce::ValueTree::fromXml(*xml);
+    mpeSlide.load(mlState);
     midiLearn.load(mlState, *this);
     apvts.replaceState(mlState);
 }

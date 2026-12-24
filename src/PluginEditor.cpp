@@ -548,10 +548,12 @@ void Panel::presetMenu()
     }
     m.addSeparator();
     m.addItem(900000, "MPE (each note its own bend, pressure, slide)", true, proc.mpeOn.load());
+    proc.mpeSlide.addTo(m, 900100, proc.mpeOn.load());
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&display).withMinimumWidth(260),
                     [this](int r) {
                         if (r <= 0) return;
                         if (r == 900000) { proc.mpeOn = !proc.mpeOn.load(); return; }
+                        if (proc.mpeSlide.handle(r, 900100)) return;
                         if (r == 10001) { saveDialog(); return; }
                         if (r == 10002) { auto f = UdProcessor::presetFolder(); f.createDirectory(); f.startAsProcess(); return; }
                         proc.loadPatch(r - 1);

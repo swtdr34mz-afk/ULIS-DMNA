@@ -7,6 +7,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include <memory>
+#include "../common/SwtdGlide.h"
 #include "ulis.h"
 #include "SwtdMidiLearn.h"
 #include "presets.h"
@@ -89,6 +90,7 @@ private:
     std::vector<juce::RangedAudioParameter *> params;
     std::vector<std::atomic<float> *> raw;
     float sent[UD_NPARAM];
+    swtd::Glide glide;                       /* knobs on their way: no steps, no clicks */
     int program = 0, hostProgram = 0;
     juce::CriticalSection stateLock;
     std::shared_ptr<void> ui;   /* (the panel's art, held while the plugin is loaded: see UiResources) */

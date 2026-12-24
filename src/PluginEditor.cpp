@@ -8,6 +8,7 @@
 #include "Art.h"
 #include <cmath>
 #include <mutex>
+#include "../common/SwtdPicture.h"
 
 using namespace ud_ui;
 using juce::Colour;
@@ -329,6 +330,20 @@ public:
 }
 
 /* ---------------------------------------------------------------------------------- display --- */
+juce::String Display::shows() const
+{
+    auto &P = panel.proc;
+    const int prog = P.currentPatch();
+    const auto pages = panel.pages(panel.menu);
+    const int pg = juce::jlimit(0, (int)pages.size() - 1, panel.page[panel.menu]);
+    juce::String t;
+    t << panel.vfd.toString() << '|' << panel.sel() << '|' << panel.menu << '|' << pg << '|' << prog << '|' << P.getProgramName(prog);
+    auto value = [&](int i) { if (i >= 0) t << '|' << i << '=' << P.valueText(i, P.value(i)) << '/' << (int)std::lround(norm(i, P.value(i)) * 32.0f); };
+    if (panel.lastTouched >= 0 && juce::Time::getMillisecondCounter() - panel.touchedAt < 1600) { t << "|t"; value(panel.lastTouched); }
+    else for (auto *s : { &pages[(size_t)pg].b, &pages[(size_t)pg].c, &pages[(size_t)pg].d }) value(panel.slotParam(*s));
+    return t;
+}
+
 /* the VFD: on top the module, the menu and its page, the performance; below the three columns B, C, D, each its
  * name, its value and a bar of dots (the saved value marked). Moving a control shows it large for a moment. */
 void Display::paint(juce::Graphics &g)
@@ -590,7 +605,7 @@ Panel::Panel(UdProcessor &p) : proc(p)
     phone = proc.remote.makeButton(juce::Colour(0xffe6e1d8), juce::Colour(0xff1c1b1a));
     phone->setBounds(560, 22, 104, 28);
     addAndMakeVisible(*phone);
-    tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+    tag = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
     startTimerHz(30);
 }
 Panel::~Panel() { stopTimer(); }
@@ -1100,13 +1115,13 @@ void Panel::timerCallback()
     if (int p = watch.poll(proc); p >= 0 && p < UD_NPARAM) touched(p);
     blinkPhase++;
     for (auto *c : controls) if (c->changed()) c->repaint();
-    for (auto *b : buttons) b->repaint();
+    for (auto *b : buttons) if (b->looksNew()) b->repaint();
     for (auto &o : owned)
         if (auto *l = dynamic_cast<Led *>(o.get())) {
             float v = juce::jlimit(0.0f, 1.0f, l->level());
             if (std::abs(v - l->shown) > 0.02f) { l->shown = v; l->repaint(); }
         }
-    display.repaint();
+    if (auto now = display.shows(); now != display.shown) { display.shown = now; display.repaint(); }
 }
 
 /* ----------------------------------------------------------------------------------- editor --- */

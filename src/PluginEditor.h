@@ -13,6 +13,7 @@
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
 #include "../common/SwtdToggle.h"
+#include "../common/SwtdPicture.h"
 
 juce::String udValueText(int i, float v);
 
@@ -154,6 +155,9 @@ public:
     Style style;
     bool hasLed = true, down = false;
     juce::String capText;                    /* printed on the cap (1..8) */
+    /* whether it would look different from the last time asked (its lamp in 40 steps) */
+    bool looksNew() { const int k = (lit && lit() ? 1000 : 0) + (ledLevel ? (int)std::lround(ledLevel() * 40.0f) : 0); const bool n = k != look; look = k; return n; }
+    int look = -1;
 };
 
 class Display : public juce::Component
@@ -163,6 +167,8 @@ public:
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;   /* a right-click (or a click on the name): every preset */
     void mouseMove(const juce::MouseEvent &) override;
+    juce::String shows() const;              /* everything it shows, as one text: painted again only when that changed */
+    juce::String shown;
 private:
     Panel &panel;
 };
@@ -250,5 +256,6 @@ private:
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "ulis-dmna" };
     std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(UdEditor)
 };

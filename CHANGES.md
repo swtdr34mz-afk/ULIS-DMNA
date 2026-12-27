@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- VOICE LIMIT, from 1 to all 8 voices, for a computer that is short of power: VOICE/VCF, page 2 (VOICES). Off as it comes, kept with your project and not with the sound. <!-- no-announce -->
 
 ## 2.0
 - MPE: the slide (CC 74) no longer shuts the filter on controllers that start it at 0 (like the Osmose). New MPE SLIDE menu: UP ONLY (new default), AROUND KNOB (the old way, kept by older projects) or OFF, plus its depth. <!-- no-announce -->

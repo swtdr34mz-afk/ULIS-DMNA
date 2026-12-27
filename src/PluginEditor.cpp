@@ -106,6 +106,9 @@ bool Control::changed()
     return true;
 }
 
+/* a display slot's name and kind: a performance's parameter, or the instrument's VOICE LIMIT */
+static const char *labelOf(int i) { return i == UdProcessor::P_VLIMIT ? "VOICE LIMIT" : ud_param_label(i); }
+static int kindOf(int i) { return i == UdProcessor::P_VLIMIT ? (int)PK_CHOICE : (int)ud_param_info(i)->kind; }
 static float norm(int i, float v) { float m = ud_param_max(i); return m > 0 ? v / m : 0.0f; }
 
 /* ------------------------------------------------------------------------------------- knob --- */
@@ -379,14 +382,14 @@ void Display::paint(juce::Graphics &g)
     bool spy = panel.lastTouched >= 0 && juce::Time::getMillisecondCounter() - panel.touchedAt < 1600;
     if (spy) {
         int i = panel.lastTouched;
-        juce::String nm = ud_param_label(i), val = P.valueText(i, P.value(i));
-        if (ud_param_part(i) >= 0) nm = "PART " + juce::String(ud_param_part(i) + 1) + "  " + nm;
+        juce::String nm = labelOf(i), val = P.valueText(i, P.value(i));
+        if (i < UD_NPARAM && ud_param_part(i) >= 0) nm = "PART " + juce::String(ud_param_part(i) + 1) + "  " + nm;
         g.setFont(F.vfd(22.0f));
         ud_art::glowText(g, nm.toUpperCase(), in.removeFromTop(30.0f), c, juce::Justification::left, 1.2f);
         g.setFont(F.vfd(32.0f));
         auto line = in.removeFromTop(40.0f);
         ud_art::glowText(g, val.toUpperCase(), line, c, juce::Justification::left, 1.4f);
-        if (ud_param_info(i)->kind != PK_CHOICE && ud_param_info(i)->kind != PK_SWITCH) {
+        if (kindOf(i) != PK_CHOICE && kindOf(i) != PK_SWITCH) {
             auto bar = line.withTrimmedLeft(300).reduced(0, 9);
             int n = 32, on = (int)std::lround(norm(i, P.value(i)) * (float)n);
             for (int k = 0; k < n; k++) {
@@ -413,10 +416,10 @@ void Display::paint(juce::Graphics &g)
             }
             if (pi < 0) continue;
             g.setFont(F.vfd(14.5f));
-            ud_art::glowText(g, juce::String(ud_param_label(pi)).toUpperCase(), col.removeFromTop(19.0f), c.withAlpha(0.8f), juce::Justification::left, 0.6f);
+            ud_art::glowText(g, juce::String(labelOf(pi)).toUpperCase(), col.removeFromTop(19.0f), c.withAlpha(0.8f), juce::Justification::left, 0.6f);
             g.setFont(F.vfd(21.0f));
             ud_art::glowText(g, P.valueText(pi, P.value(pi)).toUpperCase(), col.removeFromTop(28.0f), c, juce::Justification::left, 1.0f);
-            auto kind = ud_param_info(pi)->kind;
+            auto kind = kindOf(pi);
             if (kind == PK_KNOB || kind == PK_BIPOLAR) {
                 auto bar = col.removeFromTop(12.0f).withTrimmedTop(3.0f);
                 int n = 16, on = (int)std::lround(norm(pi, P.value(pi)) * (float)n);
@@ -432,6 +435,7 @@ void Display::paint(juce::Graphics &g)
 
 
 /* ------------------------------------------------------------------------------------ menus --- */
+static Slot L() { Slot s; s.kind = Slot::GLOBAL; s.id = UdProcessor::P_VLIMIT; return s; }
 static Slot M(int p) { Slot s; s.kind = Slot::MODULE; s.id = p; return s; }
 static Slot G(int p) { Slot s; s.kind = Slot::GLOBAL; s.id = p; return s; }
 static Slot N() { return {}; }
@@ -443,7 +447,7 @@ std::vector<Page> Panel::pages(int m) const
     switch (m) {
     case 0: return { { "PERFORMANCE", PROG(), G(P_PLAYMODE), G(P_SPLIT) }, { "GLOBAL", G(P_OCTAVE), G(P_TRANSPOSE), G(P_QUALITY) },
                      { "TEMPO", G(P_TEMPO), N(), G(P_VOLUME) } };
-    case 1: return { { "VOICE", M(MP_V_MODE), M(MP_V_UNI), M(MP_V_BIN) }, { "VOICE VARIATION", N(), M(MP_V_VAR), M(MP_V_PAN) },
+    case 1: return { { "VOICE", M(MP_V_MODE), M(MP_V_UNI), M(MP_V_BIN) }, { "VOICES", L(), M(MP_V_VAR), M(MP_V_PAN) },
                      { "VCF PATH", M(MP_ROUTE), VTYPE(), M(MP_RESTYPE) }, { "VCF MOD", M(MP_F_ENV), M(MP_F_LFO), M(MP_F_OSC2) },
                      { "PORTAMENTO", M(MP_PORTA), N(), N() }, { "LFO 1", M(MP_L1_SYNC), M(MP_L1_PHASE), M(MP_L1_DELAY) },
                      { "RNDMZR FIFTHS", N(), G(P_RND_5UP), G(P_RND_5DN) }, { "RNDMZR OCTAVE", N(), G(P_RND_8UP), G(P_RND_8DN) },
@@ -501,7 +505,7 @@ void Panel::encoder(int which, int steps, float fine)
     int i = slotParam(s);
     if (i < 0) return;
     auto *pr = proc.param(i);
-    auto kind = ud_param_info(i)->kind;
+    auto kind = kindOf(i);
     swtd::gestureBegin(pr);
     if (kind == PK_CHOICE || kind == PK_SWITCH) { if (steps) proc.setValue(i, proc.value(i) + (float)steps); }
     else proc.setValue(i, proc.value(i) + fine);

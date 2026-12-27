@@ -212,6 +212,7 @@ struct ud {
     route_t route[128];
     int sus, sustained[128];
     int nkeys, rotate;
+    int vlimit;                            /* VOICE LIMIT: never more voices than this at once (2 * NV: no limit) */
     float bendv, mw, at, cc74, expr, efol;
     int mpe, note_ch;                    /* MPE on; the channel of the note being started */
     float ch_bend[17], ch_press[17], ch_slide[17];   /* MPE: each channel's last (slide: around 0) */
@@ -291,6 +292,7 @@ ud_t *ud_new(float sr)
     u->cc74 = 0.5f;
     u->expr = 1.0f;
     u->fx = fx_new(sr);
+    u->vlimit = 2 * NV;
     for (int i = 0; i < UD_NPARAM; i++) { u->p[i] = ud_param_info(i)->def; u->ps[i] = u->p[i]; }
     ud_set_rate(u, sr);
     return u;
@@ -374,8 +376,13 @@ static inline int cascade(const ud_t *u) { return (int)u->p[P_PLAYMODE] == PLM_C
 static int part_nv(const ud_t *u, int m)
 {
     if (m == 1 && cascade(u)) m = 0;                           /* (ULIS 2 follows ULIS 1's voices in CASCADE) */
-    int route = (int)u->p[PP(m, MP_ROUTE)];
-    return u->p[PP(m, MP_V_BIN)] > 0.5f && route == RT_STEREO ? 2 : NV;
+    int route = (int)u->p[PP(m, MP_ROUTE)], bin = u->p[PP(m, MP_V_BIN)] > 0.5f && route == RT_STEREO;
+    int n = bin ? 2 : NV;
+    /* VOICE LIMIT (of the eight): SINGLE has it for itself, every other mode shares it out; a key always sounds whole */
+    int pm = (int)u->p[P_PLAYMODE], lim = pm == PLM_SINGLE ? u->vlimit : pm == PLM_CASCADE || m == 1 ? u->vlimit / 2 : (u->vlimit + 1) / 2;
+    if (bin) lim /= 2;
+    if (lim < 1) lim = 1;
+    return n < lim ? n : lim;
 }
 static inline int binaural(const ud_t *u, int m)
 {
@@ -642,6 +649,14 @@ static void ud_note_off_k(ud_t *u, int note)
             if (u->p[PP(m, MP_A_HOLD)] > 0.5f) continue;
             for (int i = 0; i < NV; i++) if (u->part[m].v[i].gate) voice_stop(u, m, i);
         }
+}
+void ud_voice_limit(ud_t *u, int n)
+{
+    n = n < 1 ? 1 : n > 2 * NV ? 2 * NV : n;
+    if (n == u->vlimit) return;
+    u->vlimit = n;
+    for (int m = 0; m < 2; m++)                               /* (turned down while they sound: the voices above it let go) */
+        for (int i = part_nv(u, m); i < NV; i++) if (u->part[m].v[i].gate) voice_stop(u, m, i);
 }
 void ud_sustain(ud_t *u, int on)
 {

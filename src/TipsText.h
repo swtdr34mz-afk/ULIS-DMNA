@@ -68,4 +68,5 @@ static const swtd::TipText kTips[] = {
     { "MANUAL", u8"Init the module." },
     { "PLAY HOLD", u8"Hold notes." },
     { "HOLD", u8"Hold notes." },
+    { "VOICE LIMIT", u8"Never more voices than this at once: less CPU. Kept with your project, not with the sound." },
 };

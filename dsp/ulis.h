@@ -152,6 +152,8 @@ float ud_get(const ud_t *u, int p);
 void ud_note_on(ud_t *u, int note, float vel);   /* a MIDI note, vel 0..1 */
 void ud_note_off(ud_t *u, int note);
 void ud_sustain(ud_t *u, int on);
+#define UD_VOICES 8                              /* (four for each ULIS) */
+void ud_voice_limit(ud_t *u, int n);             /* never more voices than n at once (UD_VOICES: no limit) */
 void ud_bend(ud_t *u, float v);                  /* -1..1 */
 void ud_modwheel(ud_t *u, float v);              /* 0..1 */
 void ud_pressure(ud_t *u, float v);              /* 0..1 */

@@ -66,6 +66,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     static juce::String paramId(int i) { return "p" + juce::String(i); }
+    static constexpr int P_VLIMIT = UD_NPARAM;   /* VOICE LIMIT, behind the patch's own parameters: the instrument's, kept with the project */
     juce::RangedAudioParameter *param(int i) const { return params[(size_t)i]; }
     juce::String valueText(int i, float v) const;   /* as the panel shows it, with the switches it hangs on */
     float value(int i) const { auto *p = params[(size_t)i]; return p->convertFrom0to1(p->getValue()); }

@@ -17,6 +17,7 @@ juce::String udValueText(int i, float v)
 
 juce::String UdProcessor::valueText(int i, float v) const
 {
+    if (i == P_VLIMIT) return v > (float)UD_VOICES - 0.5f ? juce::String("OFF") : juce::String((int)std::lround(v));
     char t[40];
     if (raw.empty()) { ud_value_text(i, v, t, (int)sizeof t); return juce::String(t); }
     std::vector<float> all(raw.size());
@@ -45,6 +46,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout UdProcessor::createLayout()
                 juce::AudioParameterFloatAttributes().withStringFromValueFunction([this, i](float v, int) { return valueText(i, v); })));
         }
     }
+    /* VOICE LIMIT (not part of a sound: kept with the project; at the end of the list, so older projects and automation stay) */
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{ "voice_limit", 1 }, "Voice Limit", 1, UD_VOICES, UD_VOICES,
+                                                         juce::AudioParameterIntAttributes().withStringFromValueFunction(
+                                                             [](int v, int) { return v >= UD_VOICES ? juce::String("Off") : juce::String(v); })));
     return layout;
 }
 
@@ -59,6 +64,7 @@ UdProcessor::UdProcessor()
         raw.push_back(apvts.getRawParameterValue(paramId(i)));
         sent[i] = -1.0f;
     }
+    params.push_back(apvts.getParameter("voice_limit"));   /* (P_VLIMIT) */
     for (int m = 0; m < 2; m++) {
         for (int k = 0; k < 4; k++) voiceNote[m][k].store(-1);
         env1[m].store(0); env2[m].store(0); lfo1[m].store(0); lfo2[m].store(0); meter[m].store(0);
@@ -162,6 +168,7 @@ void UdProcessor::sendParams(bool all)
 void UdProcessor::setValue(int i, float v)
 {
     auto *p = params[(size_t)i];
+    if (i == P_VLIMIT) { p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(1.0f, (float)UD_VOICES, v))); return; }
     p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(0.0f, ud_param_max(i), v)));
 }
 
@@ -186,6 +193,7 @@ void UdProcessor::handleMidi(const juce::MidiMessage &m)
         } else if (ch >= 2 && m.isNoteOff() && mpeHeld[ch] > 0) mpeHeld[ch]--;
     }
     ud_mpe(engine, mpeOn.load() ? 1 : 0);
+    ud_voice_limit(engine, (int)std::lround(apvts.getRawParameterValue("voice_limit")->load()));
     if (m.isNoteOn()) { ud_note_on_ch(engine, m.getNoteNumber(), m.getFloatVelocity(), ch); midiActivity.store(1); }
     else if (m.isNoteOff()) ud_note_off(engine, m.getNoteNumber());
     else if (m.isPitchWheel()) ud_bend_ch(engine, (float)(m.getPitchWheelValue() - 8192) / 8192.0f, ch);

@@ -9,6 +9,7 @@
  * stereo field and VOICE VARIATION, not from wobble), the filter a warm analogue OTA pair, the mixer's O.DRIVE sweet
  * to heavy, everything wide. */
 #include "ulis.h"
+#include "EnvReach.h"
 #include "curves.h"
 #include "fx.h"
 #include <math.h>
@@ -995,7 +996,7 @@ static void voice_sample(ud_t *u, int m, voice_t *v, float in_l, float in_r, flo
     int fsrc = (int)pc[MP_F_SRC];
     float velf = 1.0f - pc[MP_VEL_FENV] * (1.0f - v->vel);
     float kt = (int)pc[MP_KTRK] == KT_FULL ? 1.0f : (int)pc[MP_KTRK] == KT_HALF ? 0.5f : 0.0f;
-    float envamt = (fsrc == FS_ENV1 ? uc_bip2(p[MP_F_ENV]) * 8.0f : 0.0f) + dst[DST_E1CUT] * 6.0f;
+    float envamt = (fsrc == FS_ENV1 ? uc_bip2(p[MP_F_ENV]) * 8.0f + swtd_reach_more(&ENV_REACH, p[MP_F_ENV]) : 0.0f) + dst[DST_E1CUT] * 6.0f;
     float oct = log2f(uc_cutoff(p[MP_CUTOFF])) + envamt * e1o * velf * e1depth
                 + (fsrc == FS_LFO1 ? uc_bip2(p[MP_F_LFO]) * 4.0f * v->lval[0] : 0.0f)
                 + kt * (v->pitch + v->uoff - 60.0f) / 12.0f + u->bendv * uc_bip(p[MP_BEND_VCF]) * 3.0f

@@ -6,6 +6,11 @@
 #include "SwtdWelcome.h"
 #include <cmath>
 #include "SwtdFolder.h"
+#include "../common/SwtdReachXml.h"
+#include "../dsp/EnvReach.h"
+
+/* the ENV AMOUNT knobs: a project or a preset from before their longer reach is converted when it is read */
+static bool isEnvAmount(const juce::String &id) { return id == UdProcessor::paramId(P1(MP_F_ENV)) || id == UdProcessor::paramId(P2(MP_F_ENV)); }
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String udValueText(int i, float v)
@@ -321,6 +326,7 @@ void UdProcessor::keepLegacyBank()
         juce::XmlElement xml("ULISPRESET");
         xml.setAttribute("name", juce::String(UD_LEGACY[k].name));
         xml.setAttribute("version", 1);
+        swtd::reach::mark(xml);
         for (int i = 0; i < UD_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)v[(size_t)i]);
         auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(UD_LEGACY[k].name) + ".ulis");
         if (!f.existsAsFile())
@@ -337,7 +343,7 @@ void UdProcessor::loadUserPresets()
     std::vector<float> def((size_t)UD_NPARAM);
     ud_preset_values(0, def.data());
     for (auto &f : files)
-        if (auto xml = juce::XmlDocument::parse(f)) {
+        if (auto xml = swtd::reach::upgraded(juce::XmlDocument::parse(f), ENV_REACH, isEnvAmount)) {
             if (!xml->hasTagName("ULISPRESET")) continue;
             UserPreset u;
             u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
@@ -356,6 +362,7 @@ int UdProcessor::savePreset(const juce::String &name)
     juce::XmlElement xml("ULISPRESET");
     xml.setAttribute("name", clean);
     xml.setAttribute("version", 1);
+    swtd::reach::mark(xml);
     for (int i = 0; i < UD_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)value(i));
     auto folder = presetFolder();
     folder.createDirectory();
@@ -394,12 +401,13 @@ void UdProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("mpe", mpeOn.load());
+    swtd::reach::mark(*xml);
     copyXmlToBinary(*xml, dest);
 }
 
 void UdProcessor::setStateInformation(const void *data, int size)
 {
-    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
+    std::unique_ptr<juce::XmlElement> xml(swtd::reach::upgraded(getXmlFromBinary(data, size), ENV_REACH, isEnvAmount));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 0));
     mpeOn.store(xml->getBoolAttribute("mpe", false));

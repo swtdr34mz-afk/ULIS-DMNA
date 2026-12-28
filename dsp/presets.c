@@ -4,6 +4,7 @@
  * 630 Hz, 0.6 1.26 kHz, 0.7 2.5 kHz; the envelope times 0.3 about 20 ms, 0.5 120 ms, 0.6 320 ms, 0.7 0.8 s, 0.8 2 s;
  * a mixer level of 0.5 is unity, past it O.DRIVE). */
 #include "presets.h"
+#include "EnvReach.h"
 
 #define E { -1, 0 }
 #define A(p, v) { P1(p), v }
@@ -307,6 +308,9 @@ void ud_legacy_values(int i, float *out)
         out[P1(MP_LEVEL)] = TRIM[i][0]; out[P2(MP_LEVEL)] = TRIM[i][1];
         out[P1(MP_FXSEND)] = TRIM[i][2]; out[P2(MP_FXSEND)] = TRIM[i][3];
     }
+    /* (made with the envelope's shorter reach: the same sound on the longer one) */
+    out[P1(MP_F_ENV)] = swtd_reach_upgrade(&ENV_REACH, out[P1(MP_F_ENV)]);
+    out[P2(MP_F_ENV)] = swtd_reach_upgrade(&ENV_REACH, out[P2(MP_F_ENV)]);
 }
 
 /* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (VELVET DOMINA pad, SATIN BRASS poly, SUB DOMINANT bass) -

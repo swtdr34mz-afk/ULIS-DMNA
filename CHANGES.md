@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- The filter envelope now opens the filter all the way: with CUTOFF closed and the envelope amount at its end it used to stop short of the top. The lower half of the amount knob is as before, the upper half reaches further. Your projects and presets sound as they did. <!-- no-announce -->
 
 ## 2.1
 - VOICE LIMIT, from 1 to all 8 voices, for a computer that is short of power: VOICE/VCF, page 2 (VOICES). Off as it comes, kept with your project and not with the sound. <!-- no-announce -->

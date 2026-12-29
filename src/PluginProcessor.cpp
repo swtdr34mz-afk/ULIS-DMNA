@@ -208,7 +208,7 @@ void UdProcessor::handleMidi(const juce::MidiMessage &m)
         int cc = m.getControllerNumber(), v = m.getControllerValue();
         if (cc == 1) ud_modwheel(engine, (float)v / 127.0f);
         else if (cc == 11) ud_expression(engine, (float)v / 127.0f);
-        else if (cc == 64) ud_sustain(engine, v >= 64);
+        else if (cc == 64 || cc == 121) ud_sustain(engine, cc == 64 && v >= 64);   /* (121: all controllers back - the pedal is up) */
         else if (cc == 74 && mpeOn.load() && ch >= 2) ud_slide(engine, ch, mpeSlide.map((float)v / 127.0f));   /* (MPE slide: that note's) */
         else if (cc == 74) ud_brightness(engine, (float)v / 127.0f);   /* (around the CUTOFF knob: never holds it) */
         else if (cc == 120 || cc == 123) ud_all_off(engine);

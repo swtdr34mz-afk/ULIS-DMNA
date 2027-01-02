@@ -93,6 +93,7 @@ private:
     std::vector<juce::RangedAudioParameter *> params;
     std::vector<std::atomic<float> *> raw;
     float sent[UD_NPARAM];
+    std::vector<float> inL, inR, tmp;   /* processBlock's own room (made in prepareToPlay, not in every block) */
     swtd::Glide glide;                       /* knobs on their way: no steps, no clicks */
     int program = 0, hostProgram = 0;
     juce::CriticalSection stateLock;

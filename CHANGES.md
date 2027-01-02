@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 2.4
 - Less work while playing: the sound engine no longer asks the system for memory in every block <!-- no-announce -->
 
 ## 2.3

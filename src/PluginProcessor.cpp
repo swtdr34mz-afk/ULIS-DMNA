@@ -150,9 +150,10 @@ bool UdProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
     return in.isDisabled() || in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono();
 }
 
-void UdProcessor::prepareToPlay(double sampleRate, int)
+void UdProcessor::prepareToPlay(double sampleRate, int blockSize)
 {
     const juce::ScopedLock sl(stateLock);
+    for (auto *v : {&inL, &inR, &tmp}) v->reserve((size_t)juce::jmax(blockSize, 8192));
     glide.prepare(sampleRate, params);
     ud_set_rate(engine, (float)sampleRate);
     for (int i = 0; i < UD_NPARAM; i++) sent[i] = -1.0f;
@@ -238,7 +239,6 @@ void UdProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
 
     /* the audio input (EXT): copied first, since the output may share its buffer */
     int nin = getTotalNumInputChannels();
-    std::vector<float> inL, inR;
     const float *il = nullptr, *ir = nullptr;
     if (nin > 0) {
         inL.assign(buffer.getReadPointer(0), buffer.getReadPointer(0) + n);
@@ -247,7 +247,6 @@ void UdProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     }
     float *l = buffer.getWritePointer(0);
     float *r = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
-    std::vector<float> tmp;
     if (!r) { tmp.resize((size_t)n); r = tmp.data(); }
     int pos = 0;
     auto render = [&](int from, int len) {
